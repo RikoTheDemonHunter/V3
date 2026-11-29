@@ -6,11 +6,22 @@ pcall(function()
     local StarterGui = game:GetService("StarterGui")
     local LocalPlayer = Players.LocalPlayer
 
-    getgenv().AverySelectedPack = getgenv().AverySelectedPack or nil
+    local CATEGORIES = {"Idle", "Walk", "Run", "Jump", "Climb", "Fall", "Swim"}
+
+    -- Per-slot selections stored globally across respawns & re-executions
+    getgenv().AverySlotSelections = getgenv().AverySlotSelections or {
+        Idle = nil,
+        Walk = nil,
+        Run = nil,
+        Jump = nil,
+        Climb = nil,
+        Fall = nil,
+        Swim = nil,
+    }
     getgenv().AveryDefaultAnims = getgenv().AveryDefaultAnims or {}
     getgenv().AveryResolvedCache = getgenv().AveryResolvedCache or {}
 
-    
+    -- Clean up previous connections & UI instances to prevent leaks
     if getgenv().AveryConnections then
         for _, conn in ipairs(getgenv().AveryConnections) do
             pcall(function() conn:Disconnect() end)
@@ -23,9 +34,9 @@ pcall(function()
     local oldGui = CoreGui:FindFirstChild("AveryHubGui")
     if oldGui then oldGui:Destroy() end
 
-    
+    -- R15 Check
     local function checkR15(char)
-        local humanoid = char:WaitForChild("Humanoid", 5)
+        local humanoid = char and char:WaitForChild("Humanoid", 5)
         if humanoid and humanoid.RigType ~= Enum.HumanoidRigType.R15 then
             StarterGui:SetCore("SendNotification", {
                 Title = "Avery Hub • Rig Check",
@@ -34,7 +45,7 @@ pcall(function()
             })
             return false
         end
-        return true
+        return humanoid ~= nil
     end
 
     if LocalPlayer.Character and not checkR15(LocalPlayer.Character) then return end
@@ -94,6 +105,7 @@ pcall(function()
             ["Cowboy"] = "1014421541"
         },
         ["Run"] = {
+            ["Adidas Community"] = "124765145869332",
             ["Robot"] = "10921250460",
             ["Patrol"] = "1150967949",
             ["Knight"] = "10921121197",
@@ -140,6 +152,28 @@ pcall(function()
             ["Toy"] = "10921308158",
             ["Cowboy"] = "1014394726"
         },
+        ["Climb"] = {
+            ["Adidas Community"] = "123695349157584",
+            ["Robot"] = "616086039",
+            ["Patrol"] = "1148811837",
+            ["Levitation"] = "10921132092",
+            ["Knight"] = "10921125160",
+            ["Bold"] = "16738332169",
+            ["Zombie"] = "616156119",
+            ["Astronaut"] = "10921032124",
+            ["Cartoony"] = "742636889",
+            ["Ninja"] = "656114359",
+            ["Confident"] = "1069946257",
+            ["Mage"] = "707826056",
+            ["OldSchool"] = "10921229866",
+            ["Sneaky"] = "1132461372",
+            ["Elder"] = "845392038",
+            ["Stylish"] = "10921271391",
+            ["Superhero"] = "10921286911",
+            ["Werewolf"] = "10921329322",
+            ["Vampire"] = "1083439238",
+            ["Toy"] = "10921300839"
+        },
         ["Fall"] = {
             ["Adidas Sports"] = "18538164337",
             ["Robot"] = "616087089",
@@ -164,27 +198,8 @@ pcall(function()
             ["Toy"] = "782846423",
             ["Cowboy"] = "1014384571"
         },
-        ["Climb"] = {
-            ["Adidas Community"] = "123695349157584",
-            ["Robot"] = "616086039",
-            ["Patrol"] = "1148811837",
-            ["Levitation"] = "10921132092",
-            ["Knight"] = "10921125160",
-            ["Bold"] = "16738332169",
-            ["Zombie"] = "616156119",
-            ["Astronaut"] = "10921032124",
-            ["Cartoony"] = "742636889",
-            ["Ninja"] = "656114359",
-            ["Confident"] = "1069946257",
-            ["Mage"] = "707826056",
-            ["OldSchool"] = "10921229866",
-            ["Sneaky"] = "1132461372",
-            ["Elder"] = "845392038",
-            ["Stylish"] = "10921271391",
-            ["Superhero"] = "10921286911",
-            ["Werewolf"] = "10921329322",
-            ["Vampire"] = "1083439238",
-            ["Toy"] = "10921300839"
+        ["Swim"] = {
+           
         }
     }
 
@@ -203,7 +218,6 @@ pcall(function()
         end
 
         local formatted = FormatAssetId(key)
-        
         if #key >= 10 then
             local ok, objects = pcall(function()
                 return game:GetObjects(formatted)
@@ -223,6 +237,7 @@ pcall(function()
         return formatted
     end
 
+    
     local function CacheDefaultAnimations(animateScript)
         if next(getgenv().AveryDefaultAnims) ~= nil then return end
         local slots = {
@@ -231,8 +246,9 @@ pcall(function()
             walk  = {"walk", "WalkAnim"},
             run   = {"run", "RunAnim"},
             jump  = {"jump", "JumpAnim"},
-            fall  = {"fall", "FallAnim"},
             climb = {"climb", "ClimbAnim"},
+            fall  = {"fall", "FallAnim"},
+            swim  = {"swim", "Swim"},
         }
         for key, path in pairs(slots) do
             local folder = animateScript:FindFirstChild(path[1])
@@ -253,7 +269,60 @@ pcall(function()
         end
     end
 
-    local function ApplyAnimationPack(char, packName)
+    local preloadQueue = {}
+    local queuedIds = {}
+    local preloadRunning = false
+
+    local function enqueuePreload(rawId)
+        local resolved = ResolveAnimationId(rawId)
+        if not resolved or resolved == "" or queuedIds[resolved] then return end
+        queuedIds[resolved] = true
+        table.insert(preloadQueue, resolved)
+
+        if preloadRunning then return end
+        preloadRunning = true
+        task.spawn(function()
+            while #preloadQueue > 0 do
+                local batch = {}
+                for i = 1, math.min(6, #preloadQueue) do
+                    local id = table.remove(preloadQueue, 1)
+                    local a = Instance.new("Animation")
+                    a.AnimationId = id
+                    table.insert(batch, a)
+                end
+                pcall(function() ContentProvider:PreloadAsync(batch) end)
+                for _, inst in ipairs(batch) do
+                    inst:Destroy()
+                end
+                task.wait(0.05)
+            end
+            preloadRunning = false
+        end)
+    end
+
+    local function setAnimSlot(animateScript, folderName, animName, rawId, fallbackKey)
+        local folder = animateScript:FindFirstChild(folderName)
+        if not folder then return false end
+        local anim = folder:FindFirstChild(animName) or folder:FindFirstChildOfClass("Animation")
+        if not anim then return false end
+
+        local targetId
+        if rawId and rawId ~= "" then
+            targetId = ResolveAnimationId(rawId)
+            enqueuePreload(rawId)
+        elseif fallbackKey and getgenv().AveryDefaultAnims[fallbackKey] then
+            targetId = getgenv().AveryDefaultAnims[fallbackKey]
+        end
+
+        if targetId and targetId ~= "" and anim.AnimationId ~= targetId then
+            anim.AnimationId = targetId
+            return true
+        end
+        return false
+    end
+
+    
+    local function ApplySelectedSlots(char, targetCategory)
         if not char then return end
         local humanoid = char:WaitForChild("Humanoid", 5)
         local animateScript = char:WaitForChild("Animate", 5)
@@ -261,94 +330,73 @@ pcall(function()
 
         CacheDefaultAnimations(animateScript)
 
-        local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator", humanoid)
-        for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
-            track:Stop(0)
-        end
+        local changed = false
+        local selections = getgenv().AverySlotSelections
 
-        local function setAnim(folderName, animName, rawId, fallbackKey)
-            local folder = animateScript:FindFirstChild(folderName)
-            if not folder then return end
-            local anim = folder:FindFirstChild(animName) or folder:FindFirstChildOfClass("Animation")
-            if not anim then return end
+        local function applyCategory(cat)
+            local packName = selections[cat]
+            local asset = (packName and packName ~= "Default" and AnimationPacks[cat]) and AnimationPacks[cat][packName] or nil
 
-            if rawId then
-                local resolved = ResolveAnimationId(rawId)
-                if resolved then
-                    anim.AnimationId = resolved
+            if cat == "Idle" then
+                if type(asset) == "table" then
+                    changed = setAnimSlot(animateScript, "idle", "Animation1", asset[1], "idle1") or changed
+                    changed = setAnimSlot(animateScript, "idle", "Animation2", asset[2] or asset[1], "idle2") or changed
+                else
+                    changed = setAnimSlot(animateScript, "idle", "Animation1", asset, "idle1") or changed
+                    changed = setAnimSlot(animateScript, "idle", "Animation2", asset, "idle2") or changed
                 end
-            elseif fallbackKey and getgenv().AveryDefaultAnims[fallbackKey] then
-                anim.AnimationId = getgenv().AveryDefaultAnims[fallbackKey]
+            elseif cat == "Walk" then
+                changed = setAnimSlot(animateScript, "walk", "WalkAnim", asset, "walk") or changed
+            elseif cat == "Run" then
+                changed = setAnimSlot(animateScript, "run", "RunAnim", asset, "run") or changed
+            elseif cat == "Jump" then
+                changed = setAnimSlot(animateScript, "jump", "JumpAnim", asset, "jump") or changed
+            elseif cat == "Climb" then
+                changed = setAnimSlot(animateScript, "climb", "ClimbAnim", asset, "climb") or changed
+            elseif cat == "Fall" then
+                changed = setAnimSlot(animateScript, "fall", "FallAnim", asset, "fall") or changed
+            elseif cat == "Swim" then
+                changed = setAnimSlot(animateScript, "swim", "Swim", asset, "swim") or changed
             end
         end
 
-        if packName == "Default" or not packName then
-            setAnim("idle", "Animation1", nil, "idle1")
-            setAnim("idle", "Animation2", nil, "idle2")
-            setAnim("walk", "WalkAnim", nil, "walk")
-            setAnim("run", "RunAnim", nil, "run")
-            setAnim("jump", "JumpAnim", nil, "jump")
-            setAnim("fall", "FallAnim", nil, "fall")
-            setAnim("climb", "ClimbAnim", nil, "climb")
-            setStatus("Status: Default Rig Animations", Color3.fromRGB(165, 175, 190))
+        if targetCategory then
+            applyCategory(targetCategory)
         else
-            local function getPackAsset(category)
-                return AnimationPacks[category] and AnimationPacks[category][packName] or nil
+            for _, cat in ipairs(CATEGORIES) do
+                applyCategory(cat)
             end
-
-            local idleAsset = getPackAsset("Idle")
-            if type(idleAsset) == "table" then
-                setAnim("idle", "Animation1", idleAsset[1], "idle1")
-                setAnim("idle", "Animation2", idleAsset[2] or idleAsset[1], "idle2")
-            else
-                setAnim("idle", "Animation1", idleAsset, "idle1")
-                setAnim("idle", "Animation2", idleAsset, "idle2")
-            end
-
-            setAnim("walk", "WalkAnim", getPackAsset("Walk"), "walk")
-            setAnim("run", "RunAnim", getPackAsset("Run"), "run")
-            setAnim("jump", "JumpAnim", getPackAsset("Jump"), "jump")
-            setAnim("fall", "FallAnim", getPackAsset("Fall"), "fall")
-            setAnim("climb", "ClimbAnim", getPackAsset("Climb"), "climb")
-
-            setStatus("Active: " .. packName, Color3.fromRGB(0, 230, 255))
-
-            task.spawn(function()
-                local toPreload = {}
-                for _, category in ipairs({"Idle", "Walk", "Run", "Jump", "Fall", "Climb"}) do
-                    local asset = getPackAsset(category)
-                    if type(asset) == "table" then
-                        for _, id in ipairs(asset) do
-                            local a = Instance.new("Animation")
-                            a.AnimationId = ResolveAnimationId(id)
-                            table.insert(toPreload, a)
-                        end
-                    elseif asset then
-                        local a = Instance.new("Animation")
-                        a.AnimationId = ResolveAnimationId(asset)
-                        table.insert(toPreload, a)
-                    end
-                end
-                pcall(function() ContentProvider:PreloadAsync(toPreload) end)
-            end)
         end
 
-        animateScript.Disabled = true
-        task.wait(0.05)
-        animateScript.Disabled = false
-        humanoid:ChangeState(Enum.HumanoidStateType.Landed)
+        if changed then
+            local animator = humanoid:FindFirstChildOfClass("Animator")
+            if animator then
+                for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+                    track:Stop(0)
+                end
+            end
+            animateScript.Disabled = true
+            task.wait(0.03)
+            animateScript.Disabled = false
+            humanoid:ChangeState(Enum.HumanoidStateType.Landed)
+        end
+
+        if targetCategory then
+            local chosen = selections[targetCategory] or "Default"
+            setStatus(targetCategory .. ": " .. chosen, Color3.fromRGB(0, 230, 255))
+        else
+            setStatus("Synced all 7 animation slots", Color3.fromRGB(0, 230, 255))
+        end
     end
 
     local function setupCharacter(char)
         if not checkR15(char) then return end
-        task.wait(0.3)
+        task.wait(0.25)
         local animateScript = char:FindFirstChild("Animate")
         if animateScript then
             CacheDefaultAnimations(animateScript)
         end
-        if getgenv().AverySelectedPack and getgenv().AverySelectedPack ~= "Default" then
-            ApplyAnimationPack(char, getgenv().AverySelectedPack)
-        end
+        ApplySelectedSlots(char)
     end
 
     if LocalPlayer.Character then
@@ -356,7 +404,7 @@ pcall(function()
     end
     table.insert(getgenv().AveryConnections, LocalPlayer.CharacterAdded:Connect(setupCharacter))
 
-    
+    -- Smooth Cross-Platform Drag Helper
     local function MakeDraggable(dragHandle, targetFrame)
         local dragging, dragInput, dragStart, startPos
         table.insert(getgenv().AveryConnections, dragHandle.InputBegan:Connect(function(input)
@@ -392,12 +440,27 @@ pcall(function()
     screenGui.Name = "AveryHubGui"
     screenGui.ResetOnSpawn = false
     screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    screenGui.IgnoreGuiInset = true
     screenGui.Parent = CoreGui
+
+    local rootScale = Instance.new("UIScale", screenGui)
+    local function updateDeviceScale()
+        local camera = workspace.CurrentCamera
+        local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+        local minDim = math.min(vp.X, vp.Y)
+        
+        local scale = math.clamp(minDim / 540, 0.72, 1.15)
+        rootScale.Scale = scale
+    end
+    updateDeviceScale()
+    if workspace.CurrentCamera then
+        table.insert(getgenv().AveryConnections, workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateDeviceScale))
+    end
 
     local toggleBtn = Instance.new("TextButton")
     toggleBtn.Name = "AveryToggle"
     toggleBtn.Size = UDim2.new(0, 128, 0, 38)
-    toggleBtn.Position = UDim2.new(0.02, 0, 0.16, 0)
+    toggleBtn.Position = UDim2.new(0.02, 0, 0.14, 0)
     toggleBtn.BackgroundColor3 = Color3.fromRGB(20, 22, 29)
     toggleBtn.Text = "⚡ AVERY HUB"
     toggleBtn.TextColor3 = Color3.fromRGB(0, 230, 255)
@@ -413,7 +476,7 @@ pcall(function()
 
     local mainFrame = Instance.new("Frame")
     mainFrame.Name = "MainFrame"
-    mainFrame.Size = UDim2.new(0, 360, 0, 420)
+    mainFrame.Size = UDim2.new(0, 380, 0, 470)
     mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
     mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
     mainFrame.BackgroundColor3 = Color3.fromRGB(16, 17, 23)
@@ -422,17 +485,18 @@ pcall(function()
     mainFrame.Parent = screenGui
 
     local sizeConstraint = Instance.new("UISizeConstraint", mainFrame)
-    sizeConstraint.MinSize = Vector2.new(270, 280)
-    sizeConstraint.MaxSize = Vector2.new(440, 520)
+    sizeConstraint.MinSize = Vector2.new(280, 320)
+    sizeConstraint.MaxSize = Vector2.new(460, 560)
 
-    local uiScale = Instance.new("UIScale", mainFrame)
-    uiScale.Scale = 1
+    local modalScale = Instance.new("UIScale", mainFrame)
+    modalScale.Scale = 1
 
     Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 14)
     local mainStroke = Instance.new("UIStroke", mainFrame)
     mainStroke.Color = Color3.fromRGB(38, 42, 54)
     mainStroke.Thickness = 1.5
 
+    -- Header
     local header = Instance.new("Frame", mainFrame)
     header.Name = "Header"
     header.Size = UDim2.new(1, 0, 0, 50)
@@ -440,14 +504,8 @@ pcall(function()
     header.BorderSizePixel = 0
     MakeDraggable(header, mainFrame)
 
-    local headerDivider = Instance.new("Frame", header)
-    headerDivider.Size = UDim2.new(1, 0, 0, 1)
-    headerDivider.Position = UDim2.new(0, 0, 1, -1)
-    headerDivider.BackgroundColor3 = Color3.fromRGB(36, 40, 52)
-    headerDivider.BorderSizePixel = 0
-
     local titleLabel = Instance.new("TextLabel", header)
-    titleLabel.Size = UDim2.new(1, -100, 0, 22)
+    titleLabel.Size = UDim2.new(1, -110, 0, 22)
     titleLabel.Position = UDim2.new(0, 14, 0, 7)
     titleLabel.Text = "AVERY ANIMATION HUB"
     titleLabel.Font = Enum.Font.GothamBold
@@ -457,9 +515,9 @@ pcall(function()
     titleLabel.BackgroundTransparency = 1
 
     local subLabel = Instance.new("TextLabel", header)
-    subLabel.Size = UDim2.new(1, -100, 0, 16)
+    subLabel.Size = UDim2.new(1, -110, 0, 16)
     subLabel.Position = UDim2.new(0, 14, 0, 27)
-    subLabel.Text = "R15 Locomotion Swapper • V3"
+    subLabel.Text = "Per-Slot Customizer • R15"
     subLabel.Font = Enum.Font.GothamMedium
     subLabel.TextSize = 11
     subLabel.TextColor3 = Color3.fromRGB(0, 210, 255)
@@ -493,9 +551,9 @@ pcall(function()
         isOpen = state
         if state then
             mainFrame.Visible = true
-            TweenService:Create(uiScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
+            TweenService:Create(modalScale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
         else
-            local tween = TweenService:Create(uiScale, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Scale = 0})
+            local tween = TweenService:Create(modalScale, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Scale = 0})
             tween:Play()
             tween.Completed:Connect(function()
                 if not isOpen then mainFrame.Visible = false end
@@ -506,8 +564,35 @@ pcall(function()
     closeBtn.MouseButton1Click:Connect(function() setMenuVisible(false) end)
     toggleBtn.MouseButton1Click:Connect(function() setMenuVisible(not isOpen) end)
 
+    
+    local tabScroll = Instance.new("ScrollingFrame", mainFrame)
+    tabScroll.Size = UDim2.new(1, -24, 0, 36)
+    tabScroll.Position = UDim2.new(0, 12, 0, 58)
+    tabScroll.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
+    tabScroll.BorderSizePixel = 0
+    tabScroll.ScrollBarThickness = 2
+    tabScroll.ScrollBarImageColor3 = Color3.fromRGB(0, 210, 255)
+    tabScroll.ScrollingDirection = Enum.ScrollingDirection.X
+    tabScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    Instance.new("UICorner", tabScroll).CornerRadius = UDim.new(0, 8)
+
+    local tabLayout = Instance.new("UIListLayout", tabScroll)
+    tabLayout.FillDirection = Enum.FillDirection.Horizontal
+    tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    tabLayout.Padding = UDim.new(0, 6)
+    tabLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+
+    local tabPad = Instance.new("UIPadding", tabScroll)
+    tabPad.PaddingLeft = UDim.new(0, 6)
+    tabPad.PaddingRight = UDim.new(0, 6)
+
+    tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        tabScroll.CanvasSize = UDim2.new(0, tabLayout.AbsoluteContentSize.X + 12, 0, 0)
+    end)
+
+    -- Search Bar
     local searchBar = Instance.new("TextBox", mainFrame)
-    searchBar.PlaceholderText = "Search animation packs..."
+    searchBar.PlaceholderText = "Search animations in slot..."
     searchBar.Font = Enum.Font.Gotham
     searchBar.TextSize = 13
     searchBar.TextColor3 = Color3.fromRGB(240, 244, 250)
@@ -515,21 +600,18 @@ pcall(function()
     searchBar.BackgroundColor3 = Color3.fromRGB(24, 26, 35)
     searchBar.BorderSizePixel = 0
     searchBar.ClearTextOnFocus = false
-    searchBar.Size = UDim2.new(1, -24, 0, 36)
-    searchBar.Position = UDim2.new(0, 12, 0, 62)
+    searchBar.Size = UDim2.new(1, -24, 0, 34)
+    searchBar.Position = UDim2.new(0, 12, 0, 102)
     Instance.new("UICorner", searchBar).CornerRadius = UDim.new(0, 8)
-
-    local searchStroke = Instance.new("UIStroke", searchBar)
-    searchStroke.Color = Color3.fromRGB(40, 44, 58)
-    searchStroke.Thickness = 1
 
     local searchPad = Instance.new("UIPadding", searchBar)
     searchPad.PaddingLeft = UDim.new(0, 10)
     searchPad.PaddingRight = UDim.new(0, 10)
 
+    
     local scrollFrame = Instance.new("ScrollingFrame", mainFrame)
-    scrollFrame.Size = UDim2.new(1, -24, 1, -142)
-    scrollFrame.Position = UDim2.new(0, 12, 0, 108)
+    scrollFrame.Size = UDim2.new(1, -24, 1, -178)
+    scrollFrame.Position = UDim2.new(0, 12, 0, 144)
     scrollFrame.BackgroundColor3 = Color3.fromRGB(13, 14, 19)
     scrollFrame.BorderSizePixel = 0
     scrollFrame.ScrollBarThickness = 3
@@ -552,102 +634,140 @@ pcall(function()
     end
     scrollLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateCanvas)
 
-    local packNamesList = {}
-    local addedPacks = {}
-    for _, category in pairs(AnimationPacks) do
-        for packName in pairs(category) do
-            if not addedPacks[packName] then
-                addedPacks[packName] = true
-                table.insert(packNamesList, packName)
+    local currentCategory = "Idle"
+    local tabButtons = {}
+    local optionButtons = {}
+    local countLabel
+
+    local function clearOptionButtons()
+        for _, child in ipairs(scrollFrame:GetChildren()) do
+            if child:IsA("TextButton") then
+                child:Destroy()
             end
         end
-    end
-    table.sort(packNamesList)
-    table.insert(packNamesList, 1, "Default")
-
-    local buttons = {}
-    local function highlightSelected(selectedBtn)
-        for _, b in ipairs(buttons) do
-            b.BackgroundColor3 = Color3.fromRGB(25, 28, 37)
-            b.TextColor3 = Color3.fromRGB(215, 222, 232)
-        end
-        if selectedBtn then
-            selectedBtn.BackgroundColor3 = Color3.fromRGB(0, 145, 190)
-            selectedBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-        end
+        table.clear(optionButtons)
     end
 
-    for index, packName in ipairs(packNamesList) do
-        local isDefault = (packName == "Default")
-        local btn = Instance.new("TextButton")
-        btn.Name = packName
-        btn.LayoutOrder = index
-        btn.Text = isDefault and "↺  Reset to Default" or ("✦  " .. packName)
-        btn.Font = Enum.Font.GothamSemibold
-        btn.TextSize = 13
-        btn.TextXAlignment = Enum.TextXAlignment.Left
-        btn.TextColor3 = Color3.fromRGB(215, 222, 232)
-        btn.BackgroundColor3 = Color3.fromRGB(25, 28, 37)
-        btn.Size = UDim2.new(1, 0, 0, 38)
-        btn.BorderSizePixel = 0
-        btn.Parent = scrollFrame
+    local function filterOptions()
+        local q = searchBar.Text:lower()
+        for _, entry in ipairs(optionButtons) do
+            entry.button.Visible = (q == "" or entry.label:lower():find(q, 1, true) ~= nil)
+        end
+        task.defer(updateCanvas)
+    end
 
-        Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
-        local btnPad = Instance.new("UIPadding", btn)
-        btnPad.PaddingLeft = UDim.new(0, 12)
+    local function rebuildCategoryList(category)
+        currentCategory = category
+        clearOptionButtons()
 
-        if getgenv().AverySelectedPack == packName then
-            btn.BackgroundColor3 = Color3.fromRGB(0, 145, 190)
-            btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        for cat, tBtn in pairs(tabButtons) do
+            local active = (cat == category)
+            tBtn.BackgroundColor3 = active and Color3.fromRGB(0, 145, 190) or Color3.fromRGB(30, 33, 44)
+            tBtn.TextColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(185, 195, 212)
         end
 
-        btn.MouseButton1Click:Connect(function()
-            getgenv().AverySelectedPack = packName
-            ApplyAnimationPack(LocalPlayer.Character, packName)
-            highlightSelected(btn)
+        local names = {}
+        local catTable = AnimationPacks[category] or {}
+        for packName in pairs(catTable) do
+            table.insert(names, packName)
+        end
+        table.sort(names)
+        table.insert(names, 1, "Default")
+
+        local selectedForSlot = getgenv().AverySlotSelections[category] or "Default"
+
+        for idx, packName in ipairs(names) do
+            local isDefault = (packName == "Default")
+            local isSelected = (selectedForSlot == packName)
+            local displayText = isDefault and ("↺  " .. category .. ": Default (Rig)") or ("✦  " .. packName)
+
+            local btn = Instance.new("TextButton")
+            btn.Name = packName
+            btn.LayoutOrder = idx
+            btn.Text = displayText
+            btn.Font = Enum.Font.GothamSemibold
+            btn.TextSize = 13
+            btn.TextXAlignment = Enum.TextXAlignment.Left
+            btn.TextColor3 = isSelected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(215, 222, 232)
+            btn.BackgroundColor3 = isSelected and Color3.fromRGB(0, 145, 190) or Color3.fromRGB(25, 28, 37)
+            btn.Size = UDim2.new(1, 0, 0, 38)
+            btn.BorderSizePixel = 0
+            btn.Parent = scrollFrame
+
+            Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+            local btnPad = Instance.new("UIPadding", btn)
+            btnPad.PaddingLeft = UDim.new(0, 12)
+
+            btn.MouseButton1Click:Connect(function()
+                getgenv().AverySlotSelections[category] = isDefault and nil or packName
+                ApplySelectedSlots(LocalPlayer.Character, category)
+                rebuildCategoryList(category)
+                filterOptions()
+            end)
+
+            table.insert(optionButtons, {button = btn, label = displayText})
+        end
+
+        if countLabel then
+            countLabel.Text = tostring(#names - 1) .. " in " .. category
+        end
+
+        filterOptions()
+        task.defer(updateCanvas)
+    end
+
+    for idx, cat in ipairs(CATEGORIES) do
+        local tBtn = Instance.new("TextButton")
+        tBtn.Name = cat
+        tBtn.LayoutOrder = idx
+        tBtn.Text = cat
+        tBtn.Font = Enum.Font.GothamBold
+        tBtn.TextSize = 12
+        tBtn.Size = UDim2.new(0, 66, 0, 26)
+        tBtn.BorderSizePixel = 0
+        tBtn.Parent = tabScroll
+        Instance.new("UICorner", tBtn).CornerRadius = UDim.new(0, 6)
+
+        tBtn.MouseButton1Click:Connect(function()
+            rebuildCategoryList(cat)
         end)
 
-        table.insert(buttons, btn)
+        tabButtons[cat] = tBtn
     end
 
-    task.defer(updateCanvas)
-
-    refreshBtn.MouseButton1Click:Connect(function()
-        if LocalPlayer.Character and getgenv().AverySelectedPack then
-            ApplyAnimationPack(LocalPlayer.Character, getgenv().AverySelectedPack)
-        end
-    end)
-
+    -- Footer Bar
     local footer = Instance.new("Frame", mainFrame)
     footer.Size = UDim2.new(1, -24, 0, 24)
     footer.Position = UDim2.new(0, 12, 1, -30)
     footer.BackgroundTransparency = 1
 
     statusLabel = Instance.new("TextLabel", footer)
-    statusLabel.Size = UDim2.new(0.7, 0, 1, 0)
+    statusLabel.Size = UDim2.new(0.65, 0, 1, 0)
     statusLabel.Position = UDim2.new(0, 0, 0, 0)
-    statusLabel.Text = getgenv().AverySelectedPack and ("Active: " .. getgenv().AverySelectedPack) or "Status: Ready"
+    statusLabel.Text = "Ready • Mix any slot"
     statusLabel.Font = Enum.Font.GothamMedium
     statusLabel.TextSize = 11
     statusLabel.TextColor3 = Color3.fromRGB(150, 160, 178)
     statusLabel.TextXAlignment = Enum.TextXAlignment.Left
     statusLabel.BackgroundTransparency = 1
 
-    local countLabel = Instance.new("TextLabel", footer)
-    countLabel.Size = UDim2.new(0.3, 0, 1, 0)
-    countLabel.Position = UDim2.new(0.7, 0, 0, 0)
-    countLabel.Text = tostring(#packNamesList - 1) .. " Packs"
+    countLabel = Instance.new("TextLabel", footer)
+    countLabel.Size = UDim2.new(0.35, 0, 1, 0)
+    countLabel.Position = UDim2.new(0.65, 0, 0, 0)
+    countLabel.Text = ""
     countLabel.Font = Enum.Font.GothamMedium
     countLabel.TextSize = 11
     countLabel.TextColor3 = Color3.fromRGB(115, 125, 145)
     countLabel.TextXAlignment = Enum.TextXAlignment.Right
     countLabel.BackgroundTransparency = 1
 
-    searchBar:GetPropertyChangedSignal("Text"):Connect(function()
-        local filter = searchBar.Text:lower()
-        for _, btn in ipairs(buttons) do
-            btn.Visible = (filter == "" or btn.Name:lower():find(filter, 1, true) ~= nil)
+    refreshBtn.MouseButton1Click:Connect(function()
+        if LocalPlayer.Character then
+            ApplySelectedSlots(LocalPlayer.Character)
         end
-        task.defer(updateCanvas)
     end)
+
+    searchBar:GetPropertyChangedSignal("Text"):Connect(filterOptions)
+
+    rebuildCategoryList("Idle")
 end)
