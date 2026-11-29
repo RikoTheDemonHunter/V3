@@ -19,7 +19,6 @@ pcall(function()
     }
     getgenv().AveryCustomSlotIds = getgenv().AveryCustomSlotIds or {}
     getgenv().AveryDefaultAnims = getgenv().AveryDefaultAnims or {}
-    getgenv().AveryResolvedCache = getgenv().AveryResolvedCache or {}
 
     -- Clean up old connections and previous GUI instance
     if getgenv().AveryConnections then
@@ -50,7 +49,7 @@ pcall(function()
 
     if LocalPlayer.Character and not checkR15(LocalPlayer.Character) then return end
 
-    -- COMPLETE ANIMATIONS DICTIONARY (All slots & packs; unmapped slots safely fall back to default rig)
+    -- ANIMATIONS DICTIONARY (Unmapped slots safely fall back to cached default rig animations)
     local AnimationPacks = {
         ["Idle"] = {
             ["Adidas Aura"] = "73137983344853",
@@ -199,45 +198,14 @@ pcall(function()
             ["Vampire"] = "1083439238",
             ["Toy"] = "10921300839"
         },
-        ["Swim"] = {
-            -- Uses cached default Swim animation unless a custom ID or slot entry is applied
-        }
+        ["Swim"] = {}
     }
 
     local function FormatAssetId(id)
-        if not id or id == "0" or id == "" then return "" end
-        local str = tostring(id):match("%d+")
-        if not str then return "" end
-        return "rbxassetid://" .. str
-    end
-
-    local function ResolveAnimationId(rawId)
-        if not rawId or rawId == "" then return nil end
-        local digits = tostring(rawId):match("%d+")
-        if not digits then return nil end
-
-        if getgenv().AveryResolvedCache[digits] then
-            return getgenv().AveryResolvedCache[digits]
-        end
-
-        local formatted = "rbxassetid://" .. digits
-        if #digits >= 10 then
-            local ok, objects = pcall(function()
-                return game:GetObjects(formatted)
-            end)
-            if ok and objects and objects[1] then
-                local animObj = objects[1]:IsA("Animation") and objects[1] or objects[1]:FindFirstChildWhichIsA("Animation", true)
-                if animObj and animObj.AnimationId ~= "" then
-                    getgenv().AveryResolvedCache[digits] = animObj.AnimationId
-                    objects[1]:Destroy()
-                    return animObj.AnimationId
-                end
-                objects[1]:Destroy()
-            end
-        end
-
-        getgenv().AveryResolvedCache[digits] = formatted
-        return formatted
+        if not id or id == "" then return "" end
+        local digits = tostring(id):match("%d+")
+        if not digits or digits == "0" then return "" end
+        return "rbxassetid://" .. digits
     end
 
     local function CacheDefaultAnimations(animateScript)
@@ -275,11 +243,10 @@ pcall(function()
     local queuedIds = {}
     local preloadRunning = false
 
-    local function enqueuePreload(rawId)
-        local resolved = ResolveAnimationId(rawId)
-        if not resolved or resolved == "" or queuedIds[resolved] then return end
-        queuedIds[resolved] = true
-        table.insert(preloadQueue, resolved)
+    local function enqueuePreload(formattedId)
+        if not formattedId or formattedId == "" or queuedIds[formattedId] then return end
+        queuedIds[formattedId] = true
+        table.insert(preloadQueue, formattedId)
 
         if preloadRunning then return end
         preloadRunning = true
@@ -308,15 +275,19 @@ pcall(function()
         local anim = folder:FindFirstChild(animName) or folder:FindFirstChildOfClass("Animation")
         if not anim then return false end
 
-        local targetId
+        local targetId = ""
         if rawId and rawId ~= "" then
-            targetId = ResolveAnimationId(rawId)
-            enqueuePreload(rawId)
-        elseif fallbackKey and getgenv().AveryDefaultAnims[fallbackKey] then
+            targetId = FormatAssetId(rawId)
+            if targetId ~= "" then
+                enqueuePreload(targetId)
+            end
+        end
+
+        if targetId == "" and fallbackKey and getgenv().AveryDefaultAnims[fallbackKey] then
             targetId = getgenv().AveryDefaultAnims[fallbackKey]
         end
 
-        if targetId and targetId ~= "" and anim.AnimationId ~= targetId then
+        if targetId ~= "" and anim.AnimationId ~= targetId then
             anim.AnimationId = targetId
             return true
         end
@@ -335,7 +306,7 @@ pcall(function()
         return nil
     end
 
-    local function ApplySelectedSlots(char, targetCategory)
+    local function ApplySelectedSlots(char, targetCategory, forceRestart)
         if not char then return end
         local humanoid = char:WaitForChild("Humanoid", 5)
         local animateScript = char:WaitForChild("Animate", 5)
@@ -379,17 +350,16 @@ pcall(function()
             end
         end
 
-        if changed then
+        if changed or forceRestart then
             local animator = humanoid:FindFirstChildOfClass("Animator")
             if animator then
                 for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
-                    track:Stop(0)
+                    pcall(function() track:Stop(0.05) end)
                 end
             end
             animateScript.Disabled = true
-            task.wait(0.03)
+            task.wait(0.04)
             animateScript.Disabled = false
-            humanoid:ChangeState(Enum.HumanoidStateType.Landed)
         end
 
         if targetCategory then
@@ -404,12 +374,12 @@ pcall(function()
 
     local function setupCharacter(char)
         if not checkR15(char) then return end
-        task.wait(0.25)
+        task.wait(0.3)
         local animateScript = char:FindFirstChild("Animate")
         if animateScript then
             CacheDefaultAnimations(animateScript)
         end
-        ApplySelectedSlots(char)
+        ApplySelectedSlots(char, nil, false)
     end
 
     if LocalPlayer.Character then
@@ -448,7 +418,7 @@ pcall(function()
         end))
     end
 
-    -- MODERNIZED UI WITH DEVICE-AWARE SCALING
+    -- UI CREATION WITH DEVICE-AWARE SCALING
     local screenGui = Instance.new("ScreenGui")
     screenGui.Name = "AveryHubGui"
     screenGui.ResetOnSpawn = false
@@ -601,14 +571,14 @@ pcall(function()
         tabScroll.CanvasSize = UDim2.new(0, tabLayout.AbsoluteContentSize.X + 12, 0, 0)
     end)
 
-    -- Custom ID Quick-Apply Row (for any UGC / custom asset ID in active slot)
+    -- Custom ID Quick-Apply Row
     local customRow = Instance.new("Frame", mainFrame)
     customRow.Size = UDim2.new(1, -24, 0, 34)
     customRow.Position = UDim2.new(0, 12, 0, 100)
     customRow.BackgroundTransparency = 1
 
     local customIdBox = Instance.new("TextBox", customRow)
-    customIdBox.PlaceholderText = "Paste custom / UGC Animation ID..."
+    customIdBox.PlaceholderText = "Paste custom Animation ID..."
     customIdBox.Font = Enum.Font.Gotham
     customIdBox.TextSize = 12
     customIdBox.TextColor3 = Color3.fromRGB(240, 244, 250)
@@ -748,7 +718,7 @@ pcall(function()
             btn.MouseButton1Click:Connect(function()
                 getgenv().AveryCustomSlotIds[category] = nil
                 getgenv().AverySlotSelections[category] = isDefault and nil or packName
-                ApplySelectedSlots(LocalPlayer.Character, category)
+                ApplySelectedSlots(LocalPlayer.Character, category, false)
                 rebuildCategoryList(category)
                 filterOptions()
             end)
@@ -767,7 +737,7 @@ pcall(function()
     applyCustomBtn.MouseButton1Click:Connect(function()
         local digits = customIdBox.Text:match("%d+")
         getgenv().AveryCustomSlotIds[currentCategory] = digits
-        ApplySelectedSlots(LocalPlayer.Character, currentCategory)
+        ApplySelectedSlots(LocalPlayer.Character, currentCategory, false)
         rebuildCategoryList(currentCategory)
     end)
 
@@ -818,7 +788,7 @@ pcall(function()
 
     refreshBtn.MouseButton1Click:Connect(function()
         if LocalPlayer.Character then
-            ApplySelectedSlots(LocalPlayer.Character)
+            ApplySelectedSlots(LocalPlayer.Character, nil, true)
         end
     end)
 
