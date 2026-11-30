@@ -1,4 +1,4 @@
--- Modernized, Responsive & Tabbed Auto-Spawn Suite (v4.1 - Username Login Gate)
+-- Modernized, Responsive, Seasonal & Tabbed Auto-Spawn Suite (v5.0)
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -8,7 +8,7 @@ local Debris = game:GetService("Debris")
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 
--- Replace 0 with your actual Roblox UserId (add more comma-separated IDs if needed)
+-- Authorized Owner User IDs
 local AUTHORIZED_USER_IDS = {
 	[1497286101] = true,
 }
@@ -58,7 +58,8 @@ local premiumLockSeconds = 300
 local spawnLoggedIn = false
 local verified = false
 local isAnimatingWindow = false
-local activeTab = "Spawn" -- "Spawn" or "Premium"
+local activeTab = "Spawn" -- "Spawn", "Seasons", or "Premium"
+local autoSeasonEnabled = true
 
 -- Core Screen GUI
 local gui = Instance.new("ScreenGui")
@@ -84,7 +85,7 @@ if camera then
 end
 
 -- Modern Glassmorphic Main Frame
-local BASE_WIDTH, BASE_HEIGHT = 324, 425
+local BASE_WIDTH, BASE_HEIGHT = 336, 445
 
 local frame = Instance.new("Frame")
 frame.Name = "MainFrame"
@@ -109,14 +110,14 @@ frameStroke.Transparency = 0.85
 frameStroke.Thickness = 1.2
 frameStroke.Parent = frame
 
--- Dynamic Background Gradient (Used by Animated & Special Themes)
+-- Dynamic Background Gradient (Used by Animated, Seasonal & Special Themes)
 local frameGradient = Instance.new("UIGradient")
 frameGradient.Enabled = false
 frameGradient.Parent = frame
 
 -- Header: Title & Close Button
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -50, 0, 38)
+title.Size = UDim2.new(1, -50, 0, 36)
 title.Position = UDim2.new(0, 16, 0, 4)
 title.BackgroundTransparency = 1
 title.Text = "Avery's Auto Spawn"
@@ -128,7 +129,7 @@ title.Parent = frame
 
 local closeBtn = Instance.new("TextButton")
 closeBtn.Size = UDim2.new(0, 30, 0, 30)
-closeBtn.Position = UDim2.new(1, -38, 0, 8)
+closeBtn.Position = UDim2.new(1, -38, 0, 7)
 closeBtn.Text = "×"
 closeBtn.TextColor3 = Color3.fromRGB(185, 190, 205)
 closeBtn.BackgroundTransparency = 1
@@ -138,8 +139,8 @@ closeBtn.Parent = frame
 
 -- Persistent Active Spawn Status Pill
 local statusPill = Instance.new("Frame")
-statusPill.Size = UDim2.new(1, -32, 0, 26)
-statusPill.Position = UDim2.new(0, 16, 0, 42)
+statusPill.Size = UDim2.new(1, -32, 0, 25)
+statusPill.Position = UDim2.new(0, 16, 0, 40)
 statusPill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 statusPill.BackgroundTransparency = 0.94
 statusPill.Parent = frame
@@ -156,43 +157,40 @@ indicator.TextSize = 12
 indicator.TextXAlignment = Enum.TextXAlignment.Left
 indicator.Parent = statusPill
 
--- Segmented Navigation Bar
+-- 3-Tab Segmented Navigation Bar (Spawn | Seasons | Premium)
 local tabBar = Instance.new("Frame")
 tabBar.Size = UDim2.new(1, -32, 0, 32)
-tabBar.Position = UDim2.new(0, 16, 0, 76)
+tabBar.Position = UDim2.new(0, 16, 0, 72)
 tabBar.BackgroundColor3 = Color3.fromRGB(10, 10, 15)
 tabBar.BackgroundTransparency = 0.45
 tabBar.Parent = frame
 Instance.new("UICorner", tabBar).CornerRadius = UDim.new(0, 9)
 
 local tabHighlight = Instance.new("Frame")
-tabHighlight.Size = UDim2.new(0.5, -4, 1, -4)
+tabHighlight.Size = UDim2.new(1 / 3, -4, 1, -4)
 tabHighlight.Position = UDim2.new(0, 2, 0, 2)
 tabHighlight.BackgroundColor3 = Color3.fromRGB(55, 60, 80)
 tabHighlight.BackgroundTransparency = 0.2
 tabHighlight.Parent = tabBar
 Instance.new("UICorner", tabHighlight).CornerRadius = UDim.new(0, 7)
 
-local spawnTabBtn = Instance.new("TextButton")
-spawnTabBtn.Size = UDim2.new(0.5, 0, 1, 0)
-spawnTabBtn.BackgroundTransparency = 1
-spawnTabBtn.Text = "Spawn Controls"
-spawnTabBtn.Font = Enum.Font.GothamBold
-spawnTabBtn.TextSize = 12
-spawnTabBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-spawnTabBtn.ZIndex = 2
-spawnTabBtn.Parent = tabBar
+local function makeTabButton(text, index)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1 / 3, 0, 1, 0)
+	btn.Position = UDim2.new((index - 1) / 3, 0, 0, 0)
+	btn.BackgroundTransparency = 1
+	btn.Text = text
+	btn.Font = index == 1 and Enum.Font.GothamBold or Enum.Font.GothamSemibold
+	btn.TextSize = 11
+	btn.TextColor3 = index == 1 and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(180, 185, 200)
+	btn.ZIndex = 2
+	btn.Parent = tabBar
+	return btn
+end
 
-local premiumTabBtn = Instance.new("TextButton")
-premiumTabBtn.Size = UDim2.new(0.5, 0, 1, 0)
-premiumTabBtn.Position = UDim2.new(0.5, 0, 0, 0)
-premiumTabBtn.BackgroundTransparency = 1
-premiumTabBtn.Text = "✨ Premium"
-premiumTabBtn.Font = Enum.Font.GothamSemibold
-premiumTabBtn.TextSize = 12
-premiumTabBtn.TextColor3 = Color3.fromRGB(180, 185, 200)
-premiumTabBtn.ZIndex = 2
-premiumTabBtn.Parent = tabBar
+local spawnTabBtn = makeTabButton("Spawn", 1)
+local seasonTabBtn = makeTabButton("Seasons", 2)
+local premiumTabBtn = makeTabButton("✨ Premium", 3)
 
 -- Visual Notification Flash
 local function flash(color)
@@ -246,8 +244,8 @@ end
 local function createSectionScroll(name, visible)
 	local scroller = Instance.new("ScrollingFrame")
 	scroller.Name = name
-	scroller.Size = UDim2.new(1, -24, 1, -148)
-	scroller.Position = UDim2.new(0, 12, 0, 116)
+	scroller.Size = UDim2.new(1, -24, 1, -144)
+	scroller.Position = UDim2.new(0, 12, 0, 112)
 	scroller.BackgroundTransparency = 1
 	scroller.BorderSizePixel = 0
 	scroller.ScrollingEnabled = true
@@ -261,7 +259,7 @@ local function createSectionScroll(name, visible)
 	scroller.Parent = frame
 
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 8)
+	layout.Padding = UDim.new(0, 7)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroller
 
@@ -273,12 +271,13 @@ local function createSectionScroll(name, visible)
 end
 
 local spawnSection = createSectionScroll("SpawnSection", true)
+local seasonSection = createSectionScroll("SeasonSection", false)
 local premiumSection = createSectionScroll("PremiumSection", false)
 
 -- Universal Modern Button Constructor
 local function createButton(text, order, parent, isSecondary)
 	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(1, -6, 0, 36)
+	btn.Size = UDim2.new(1, -6, 0, 35)
 	btn.BackgroundColor3 = isSecondary and Color3.fromRGB(30, 32, 44) or Color3.fromRGB(44, 46, 62)
 	btn.BackgroundTransparency = 0.25
 	btn.Text = text
@@ -320,7 +319,7 @@ local set2 = createButton("Set Spawn Point 2", 4, spawnSection, false)
 local use2 = createButton("Toggle Auto Spawn 2", 5, spawnSection, true)
 local tp2 = createButton("Teleport to Spawn 2", 6, spawnSection, true)
 local clearBtn = createButton("Clear Active Targets", 7, spawnSection, false)
-local themeBtn = createButton("Cycle Default Themes (10)", 8, spawnSection, false)
+local themeBtn = createButton("Cycle Default Themes (16)", 8, spawnSection, false)
 
 -- Draggable Reopen Floating Button
 local openBtn = Instance.new("TextButton")
@@ -352,6 +351,7 @@ local function openWindow()
 	frame.Visible = true
 	frame.Size = UDim2.new(0, BASE_WIDTH, 0, 0)
 	spawnSection.Visible = false
+	seasonSection.Visible = false
 	premiumSection.Visible = false
 
 	local tween = TweenService:Create(
@@ -364,6 +364,7 @@ local function openWindow()
 	task.delay(0.14, function()
 		if frame.Visible then
 			spawnSection.Visible = (activeTab == "Spawn")
+			seasonSection.Visible = (activeTab == "Seasons")
 			premiumSection.Visible = (activeTab == "Premium")
 		end
 	end)
@@ -377,6 +378,7 @@ local function closeWindow()
 	if isAnimatingWindow or not frame.Visible then return end
 	isAnimatingWindow = true
 	spawnSection.Visible = false
+	seasonSection.Visible = false
 	premiumSection.Visible = false
 
 	local tween = TweenService:Create(
@@ -720,18 +722,24 @@ local function stopThemeEffects()
 	frameStroke.Transparency = 0.85
 end
 
--- 10 Default Themes
+-- 16 Default Themes
 local DefaultThemes = {
-	{Name = "Midnight",     BG = Color3.fromRGB(15, 15, 22),    Text = Color3.fromRGB(245, 245, 250), Stroke = Color3.fromRGB(255, 255, 255)},
-	{Name = "Daylight",     BG = Color3.fromRGB(238, 240, 248), Text = Color3.fromRGB(22, 24, 34),    Stroke = Color3.fromRGB(40, 45, 60)},
-	{Name = "Emerald",      BG = Color3.fromRGB(10, 30, 22),    Text = Color3.fromRGB(185, 255, 215), Stroke = Color3.fromRGB(50, 220, 140)},
-	{Name = "Nordic Ocean", BG = Color3.fromRGB(14, 26, 40),    Text = Color3.fromRGB(195, 230, 255), Stroke = Color3.fromRGB(80, 180, 255)},
-	{Name = "Cyberpunk",    BG = Color3.fromRGB(28, 10, 30),    Text = Color3.fromRGB(255, 110, 210), Stroke = Color3.fromRGB(255, 60, 180)},
-	{Name = "Crimson Dusk", BG = Color3.fromRGB(32, 12, 16),    Text = Color3.fromRGB(255, 195, 200), Stroke = Color3.fromRGB(235, 65, 80)},
-	{Name = "Sunset Amber", BG = Color3.fromRGB(34, 20, 10),    Text = Color3.fromRGB(255, 220, 175), Stroke = Color3.fromRGB(255, 155, 50)},
-	{Name = "Royal Velvet", BG = Color3.fromRGB(22, 14, 38),    Text = Color3.fromRGB(225, 200, 255), Stroke = Color3.fromRGB(165, 105, 255)},
-	{Name = "Frostbite",    BG = Color3.fromRGB(18, 34, 42),    Text = Color3.fromRGB(215, 250, 255), Stroke = Color3.fromRGB(130, 235, 255)},
-	{Name = "Rainbow",      Dynamic = "Rainbow"}
+	{Name = "Midnight",       BG = Color3.fromRGB(15, 15, 22),    Text = Color3.fromRGB(245, 245, 250), Stroke = Color3.fromRGB(255, 255, 255)},
+	{Name = "Daylight",       BG = Color3.fromRGB(238, 240, 248), Text = Color3.fromRGB(22, 24, 34),    Stroke = Color3.fromRGB(40, 45, 60)},
+	{Name = "Emerald",        BG = Color3.fromRGB(10, 30, 22),    Text = Color3.fromRGB(185, 255, 215), Stroke = Color3.fromRGB(50, 220, 140)},
+	{Name = "Nordic Ocean",   BG = Color3.fromRGB(14, 26, 40),    Text = Color3.fromRGB(195, 230, 255), Stroke = Color3.fromRGB(80, 180, 255)},
+	{Name = "Cyberpunk",      BG = Color3.fromRGB(28, 10, 30),    Text = Color3.fromRGB(255, 110, 210), Stroke = Color3.fromRGB(255, 60, 180)},
+	{Name = "Crimson Dusk",   BG = Color3.fromRGB(32, 12, 16),    Text = Color3.fromRGB(255, 195, 200), Stroke = Color3.fromRGB(235, 65, 80)},
+	{Name = "Sunset Amber",   BG = Color3.fromRGB(34, 20, 10),    Text = Color3.fromRGB(255, 220, 175), Stroke = Color3.fromRGB(255, 155, 50)},
+	{Name = "Royal Velvet",   BG = Color3.fromRGB(22, 14, 38),    Text = Color3.fromRGB(225, 200, 255), Stroke = Color3.fromRGB(165, 105, 255)},
+	{Name = "Frostbite",      BG = Color3.fromRGB(18, 34, 42),    Text = Color3.fromRGB(215, 250, 255), Stroke = Color3.fromRGB(130, 235, 255)},
+	{Name = "Obsidian Violet",BG = Color3.fromRGB(20, 12, 34),    Text = Color3.fromRGB(215, 190, 255), Stroke = Color3.fromRGB(145, 85, 255)},
+	{Name = "Mint Pulse",     BG = Color3.fromRGB(12, 32, 28),    Text = Color3.fromRGB(195, 255, 235), Stroke = Color3.fromRGB(65, 245, 190)},
+	{Name = "Rose Quartz",    BG = Color3.fromRGB(36, 16, 26),    Text = Color3.fromRGB(255, 210, 230), Stroke = Color3.fromRGB(250, 120, 175)},
+	{Name = "Cobalt Storm",   BG = Color3.fromRGB(12, 22, 46),    Text = Color3.fromRGB(190, 220, 255), Stroke = Color3.fromRGB(70, 145, 255)},
+	{Name = "Amber Gold",     BG = Color3.fromRGB(36, 26, 8),     Text = Color3.fromRGB(255, 235, 170), Stroke = Color3.fromRGB(250, 195, 45)},
+	{Name = "Shadow Slate",   BG = Color3.fromRGB(24, 27, 34),    Text = Color3.fromRGB(225, 230, 240), Stroke = Color3.fromRGB(140, 150, 175)},
+	{Name = "Rainbow",        Dynamic = "Rainbow"}
 }
 local themeIndex = 1
 
@@ -760,43 +768,309 @@ themeBtn.MouseButton1Click:Connect(function()
 	showFrameMessage("Theme: " .. chosen.Name, chosen.Stroke or Color3.fromRGB(200, 220, 255))
 end)
 
--- Super Unique Premium Themes (12 Animated Shaders + User-ID Restricted Special Theme)
+-- Automatic Season Detection by Date (Spring, Summer, Autumn, Winter)
+local function detectCurrentSeason()
+	local now = os.date("*t")
+	local m, d = now.month, now.day
+	if (m == 3 and d >= 20) or m == 4 or m == 5 or (m == 6 and d < 21) then
+		return "Spring"
+	elseif (m == 6 and d >= 21) or m == 7 or m == 8 or (m == 9 and d < 22) then
+		return "Summer"
+	elseif (m == 9 and d >= 22) or m == 10 or m == 11 or (m == 12 and d < 21) then
+		return "Autumn"
+	else
+		return "Winter"
+	end
+end
+
+local SeasonConfigs = {
+	Spring = {
+		Label = "🌸 Spring",
+		Subtitle = "Blossom emerald & sky breeze",
+		Accent = Color3.fromRGB(130, 255, 185),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(16, 38, 28)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(36, 74, 52)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(58, 36, 62))
+			})
+			title.TextColor3 = Color3.fromRGB(220, 255, 235)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = 25 + math.sin(t * 1.1) * 20
+				frameStroke.Color = Color3.fromRGB(130, 255, 185)
+				frameStroke.Transparency = 0.35 + math.sin(t * 2) * 0.2
+			end)
+		end
+	},
+	Summer = {
+		Label = "☀️ Summer",
+		Subtitle = "Solar cyan & golden beach rays",
+		Accent = Color3.fromRGB(255, 210, 65),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(12, 46, 72)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(22, 88, 110)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(110, 68, 16))
+			})
+			title.TextColor3 = Color3.fromRGB(255, 245, 200)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = -20 + math.cos(t * 1.4) * 25
+				frameStroke.Color = Color3.fromRGB(255, 210, 65)
+				frameStroke.Transparency = 0.3 + math.cos(t * 2.5) * 0.2
+			end)
+		end
+	},
+	Autumn = {
+		Label = "🍂 Autumn",
+		Subtitle = "Maple amber, copper & twilight bronze",
+		Accent = Color3.fromRGB(255, 130, 55),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(44, 18, 10)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(98, 40, 14)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(38, 14, 24))
+			})
+			title.TextColor3 = Color3.fromRGB(255, 220, 190)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = 40 + math.sin(t * 1.2) * 22
+				frameStroke.Color = Color3.fromRGB(255, 130, 55)
+				frameStroke.Transparency = 0.32 + math.sin(t * 2.2) * 0.22
+			end)
+		end
+	},
+	Winter = {
+		Label = "❄️ Winter",
+		Subtitle = "Arctic ice blue & frost silver",
+		Accent = Color3.fromRGB(145, 230, 255),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(12, 26, 46)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(24, 58, 88)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(36, 44, 78))
+			})
+			title.TextColor3 = Color3.fromRGB(225, 248, 255)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = 15 + math.sin(t * 1.0) * 18
+				frameStroke.Color = Color3.fromRGB(145, 230, 255)
+				frameStroke.Transparency = 0.3 + math.cos(t * 2.0) * 0.2
+			end)
+		end
+	}
+}
+
+local function applySeason(seasonKey, notify)
+	local cfg = SeasonConfigs[seasonKey]
+	if not cfg then return end
+	stopThemeEffects()
+	cfg.Apply()
+	if notify then
+		flash(cfg.Accent)
+		showFrameMessage("Season Active: " .. cfg.Label, cfg.Accent)
+	end
+end
+
+-- Populate Seasons Tab
+local autoSeasonBtn = createButton("Auto Season By Date: ON", 1, seasonSection, false)
+local seasonInfoLbl = Instance.new("TextLabel")
+seasonInfoLbl.Size = UDim2.new(1, -6, 0, 22)
+seasonInfoLbl.BackgroundTransparency = 1
+seasonInfoLbl.Font = Enum.Font.GothamBold
+seasonInfoLbl.TextSize = 10
+seasonInfoLbl.TextColor3 = Color3.fromRGB(175, 180, 200)
+seasonInfoLbl.TextXAlignment = Enum.TextXAlignment.Left
+seasonInfoLbl.LayoutOrder = 2
+seasonInfoLbl.Parent = seasonSection
+
+local function refreshSeasonStatusText()
+	local detected = detectCurrentSeason()
+	local dateStr = os.date("%B %d, %Y")
+	autoSeasonBtn.Text = "Auto Season By Date: " .. (autoSeasonEnabled and "ON" or "OFF")
+	seasonInfoLbl.Text = string.format("DATE (%s) → DETECTED: %s", dateStr, string.upper(detected))
+end
+
+refreshSeasonStatusText()
+
+autoSeasonBtn.MouseButton1Click:Connect(function()
+	autoSeasonEnabled = not autoSeasonEnabled
+	refreshSeasonStatusText()
+	if autoSeasonEnabled then
+		applySeason(detectCurrentSeason(), true)
+	else
+		showFrameMessage("Manual season mode enabled.", Color3.fromRGB(200, 210, 230))
+	end
+end)
+
+local seasonOrder = {"Spring", "Summer", "Autumn", "Winter"}
+for idx, sKey in ipairs(seasonOrder) do
+	local sCfg = SeasonConfigs[sKey]
+	local sBtn = createButton("Apply " .. sCfg.Label .. " — " .. sCfg.Subtitle, 2 + idx, seasonSection, true)
+	sBtn.TextXAlignment = Enum.TextXAlignment.Left
+	sBtn.MouseButton1Click:Connect(function()
+		autoSeasonEnabled = false
+		refreshSeasonStatusText()
+		applySeason(sKey, true)
+	end)
+end
+
+-- Super Unique Premium Themes (Owner Exclusive, Legend, Rare & Christmas Packs)
 local UniquePremiumThemes = {
+	-- OWNER EXCLUSIVE (USER ID 1497286101)
 	{
-		Name = "👑 Avery Quad-Core (ID Exclusive)",
-		Desc = "Light Blue • Cyan • Red • Yellow (Owner ID Only)",
+		Name = "👑 Avery Quad-Core [OWNER EXCLUSIVE]",
+		Desc = "Light Blue • Cyan • Red • Yellow (ID 1497286101 Only)",
 		Accent = Color3.fromRGB(0, 245, 255),
 		RequiresOwnerId = true,
 		Apply = function()
 			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 			frameGradient.Enabled = true
 			frameGradient.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(115, 215, 255)), -- Light Blue
-				ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 245, 235)),   -- Cyan
-				ColorSequenceKeypoint.new(0.66, Color3.fromRGB(255, 48, 72)),    -- Red
-				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 225, 55)),   -- Yellow
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(115, 215, 255)),
+				ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 245, 235)),
+				ColorSequenceKeypoint.new(0.66, Color3.fromRGB(255, 48, 72)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 225, 55)),
 			})
 			title.TextColor3 = Color3.fromRGB(255, 255, 255)
-
 			local quadPalette = {
 				Color3.fromRGB(115, 215, 255),
 				Color3.fromRGB(0, 245, 235),
 				Color3.fromRGB(255, 48, 72),
 				Color3.fromRGB(255, 225, 55),
 			}
-
 			themeConnection = RunService.RenderStepped:Connect(function()
 				local t = os.clock()
 				frameGradient.Rotation = (t * 42) % 360
 				frameGradient.Offset = Vector2.new(math.sin(t * 1.6) * 0.25, math.cos(t * 1.4) * 0.2)
-				local idx = (math.floor(t * 1.5) % #quadPalette) + 1
-				frameStroke.Color = quadPalette[idx]
+				frameStroke.Color = quadPalette[(math.floor(t * 1.5) % #quadPalette) + 1]
 				frameStroke.Transparency = 0.25 + math.sin(t * 4) * 0.15
 			end)
 		end
 	},
 	{
-		Name = "🌌 Singularity",
+		Name = "🔱 Sovereign Astral Crown [OWNER EXCLUSIVE]",
+		Desc = "Royal gold, electric violet & hyper cyan rift",
+		Accent = Color3.fromRGB(255, 215, 70),
+		RequiresOwnerId = true,
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(28, 12, 58)),
+				ColorSequenceKeypoint.new(0.50, Color3.fromRGB(120, 48, 195)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(130, 92, 16)),
+			})
+			title.TextColor3 = Color3.fromRGB(255, 242, 195)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = (t * 55) % 360
+				frameStroke.Color = Color3.fromHSV((0.13 + math.sin(t * 1.5) * 0.05) % 1, 0.85, 1)
+				frameStroke.Transparency = 0.2
+			end)
+		end
+	},
+	{
+		Name = "🐉 Dragonforge Eclipse [OWNER EXCLUSIVE]",
+		Desc = "Molten crimson, solar gold & obsidian core",
+		Accent = Color3.fromRGB(255, 75, 45),
+		RequiresOwnerId = true,
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(14, 8, 14)),
+				ColorSequenceKeypoint.new(0.50, Color3.fromRGB(135, 22, 28)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(125, 78, 12)),
+			})
+			title.TextColor3 = Color3.fromRGB(255, 225, 195)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Offset = Vector2.new(math.sin(t * 2.2) * 0.35, 0)
+				frameGradient.Rotation = 155
+				frameStroke.Color = Color3.fromRGB(255, 85, 40)
+				frameStroke.Transparency = 0.22 + math.cos(t * 4.5) * 0.18
+			end)
+		end
+	},
+
+	-- CHRISTMAS PACKS
+	{
+		Name = "🎄 Festive Candy Cane [CHRISTMAS PACK]",
+		Desc = "Peppermint crimson, snow white & pine glow",
+		Accent = Color3.fromRGB(255, 65, 85),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(95, 14, 24)),
+				ColorSequenceKeypoint.new(0.50, Color3.fromRGB(22, 56, 36)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(85, 16, 26)),
+			})
+			title.TextColor3 = Color3.fromRGB(255, 245, 245)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = (t * 28) % 360
+				frameStroke.Color = (math.floor(t * 2) % 2 == 0) and Color3.fromRGB(255, 70, 90) or Color3.fromRGB(95, 255, 165)
+				frameStroke.Transparency = 0.3
+			end)
+		end
+	},
+	{
+		Name = "🎁 Evergreen Pine & Gold [CHRISTMAS PACK]",
+		Desc = "Holiday spruce green with warm fairy-light gold",
+		Accent = Color3.fromRGB(255, 210, 75),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(8, 36, 24)),
+				ColorSequenceKeypoint.new(0.50, Color3.fromRGB(16, 68, 42)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(72, 48, 12)),
+			})
+			title.TextColor3 = Color3.fromRGB(255, 242, 195)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = 35 + math.sin(t * 1.4) * 20
+				frameStroke.Color = Color3.fromRGB(255, 210, 75)
+				frameStroke.Transparency = 0.25 + math.sin(t * 3.5) * 0.25
+			end)
+		end
+	},
+	{
+		Name = "☃️ Aurora Frostmas [CHRISTMAS PACK]",
+		Desc = "Winter solstice ice cyan, holly red & starlight",
+		Accent = Color3.fromRGB(130, 240, 255),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(14, 34, 58)),
+				ColorSequenceKeypoint.new(0.50, Color3.fromRGB(22, 68, 86)),
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(68, 18, 34)),
+			})
+			title.TextColor3 = Color3.fromRGB(220, 250, 255)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = (t * 22) % 360
+				frameStroke.Color = Color3.fromRGB(130, 240, 255)
+				frameStroke.Transparency = 0.3 + math.cos(t * 2.5) * 0.2
+			end)
+		end
+	},
+
+	-- LEGEND THEMES
+	{
+		Name = "🌌 Singularity [LEGEND]",
 		Desc = "Rotating black-hole event horizon",
 		Accent = Color3.fromRGB(165, 90, 255),
 		Apply = function()
@@ -817,50 +1091,29 @@ local UniquePremiumThemes = {
 		end
 	},
 	{
-		Name = "☀️ Solar Flare",
-		Desc = "Pulsing molten plasma waves",
-		Accent = Color3.fromRGB(255, 145, 35),
+		Name = "🌋 Supernova Core [LEGEND]",
+		Desc = "White-hot star burst & magenta shockwave",
+		Accent = Color3.fromRGB(255, 85, 145),
 		Apply = function()
 			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 			frameGradient.Enabled = true
 			frameGradient.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(45, 12, 8)),
-				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(115, 42, 10)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(35, 10, 8))
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(24, 10, 32)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 28, 66)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(55, 22, 14))
 			})
-			title.TextColor3 = Color3.fromRGB(255, 225, 175)
+			title.TextColor3 = Color3.fromRGB(255, 215, 230)
 			themeConnection = RunService.RenderStepped:Connect(function()
 				local t = os.clock()
-				frameGradient.Rotation = 35 + math.sin(t * 1.5) * 25
-				frameGradient.Offset = Vector2.new(math.sin(t * 2) * 0.25, 0)
-				frameStroke.Color = Color3.fromRGB(255, 145, 35)
-				frameStroke.Transparency = 0.3 + math.cos(t * 4) * 0.2
+				frameGradient.Offset = Vector2.new(0, math.sin(t * 2.4) * 0.3)
+				frameGradient.Rotation = 135
+				frameStroke.Color = Color3.fromRGB(255, 85, 145)
+				frameStroke.Transparency = 0.25 + math.cos(t * 5) * 0.2
 			end)
 		end
 	},
 	{
-		Name = "🪼 Bioluminescence",
-		Desc = "Deep abyssal breathing cyan currents",
-		Accent = Color3.fromRGB(0, 255, 210),
-		Apply = function()
-			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-			frameGradient.Enabled = true
-			frameGradient.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(6, 22, 32)),
-				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(10, 62, 68)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(6, 18, 28))
-			})
-			title.TextColor3 = Color3.fromRGB(185, 255, 245)
-			themeConnection = RunService.RenderStepped:Connect(function()
-				local t = os.clock()
-				frameGradient.Rotation = 90 + math.cos(t * 1.2) * 30
-				frameStroke.Color = Color3.fromRGB(0, 255, 210)
-				frameStroke.Transparency = 0.35 + math.sin(t * 2.5) * 0.3
-			end)
-		end
-	},
-	{
-		Name = "🪩 Hologram Matrix",
+		Name = "🪩 Hologram Matrix [LEGEND]",
 		Desc = "Prismatic iridescent cyber sheen",
 		Accent = Color3.fromRGB(120, 240, 255),
 		Apply = function()
@@ -884,7 +1137,72 @@ local UniquePremiumThemes = {
 		end
 	},
 	{
-		Name = "🌑 Blood Moon",
+		Name = "🔮 Ethereal Drift [LEGEND]",
+		Desc = "Dreamy slow-shifting pastel nebula",
+		Accent = Color3.fromRGB(180, 140, 255),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			title.TextColor3 = Color3.fromRGB(245, 238, 255)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock() * 0.06
+				frameGradient.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, Color3.fromHSV(t % 1, 0.42, 0.2)),
+					ColorSequenceKeypoint.new(1, Color3.fromHSV((t + 0.18) % 1, 0.48, 0.25))
+				})
+				frameGradient.Rotation = (os.clock() * 12) % 360
+				frameStroke.Color = Color3.fromHSV((t + 0.1) % 1, 0.55, 0.95)
+				frameStroke.Transparency = 0.4
+			end)
+		end
+	},
+
+	-- RARE THEMES
+	{
+		Name = "☀️ Solar Flare [RARE]",
+		Desc = "Pulsing molten plasma waves",
+		Accent = Color3.fromRGB(255, 145, 35),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(45, 12, 8)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(115, 42, 10)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(35, 10, 8))
+			})
+			title.TextColor3 = Color3.fromRGB(255, 225, 175)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = 35 + math.sin(t * 1.5) * 25
+				frameGradient.Offset = Vector2.new(math.sin(t * 2) * 0.25, 0)
+				frameStroke.Color = Color3.fromRGB(255, 145, 35)
+				frameStroke.Transparency = 0.3 + math.cos(t * 4) * 0.2
+			end)
+		end
+	},
+	{
+		Name = "🪼 Bioluminescence [RARE]",
+		Desc = "Deep abyssal breathing cyan currents",
+		Accent = Color3.fromRGB(0, 255, 210),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(6, 22, 32)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(10, 62, 68)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(6, 18, 28))
+			})
+			title.TextColor3 = Color3.fromRGB(185, 255, 245)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = 90 + math.cos(t * 1.2) * 30
+				frameStroke.Color = Color3.fromRGB(0, 255, 210)
+				frameStroke.Transparency = 0.35 + math.sin(t * 2.5) * 0.3
+			end)
+		end
+	},
+	{
+		Name = "🌑 Blood Moon [RARE]",
 		Desc = "Obsidian eclipse with crimson sweep",
 		Accent = Color3.fromRGB(235, 35, 55),
 		Apply = function()
@@ -906,7 +1224,7 @@ local UniquePremiumThemes = {
 		end
 	},
 	{
-		Name = "✨ Aurora Borealis",
+		Name = "✨ Aurora Borealis [RARE]",
 		Desc = "Northern lights emerald-violet ribbon",
 		Accent = Color3.fromRGB(65, 245, 175),
 		Apply = function()
@@ -927,7 +1245,7 @@ local UniquePremiumThemes = {
 		end
 	},
 	{
-		Name = "⚡ Cyber Glitch",
+		Name = "⚡ Cyber Glitch [RARE]",
 		Desc = "Electric cyan & magenta chromatic shift",
 		Accent = Color3.fromRGB(0, 230, 255),
 		Apply = function()
@@ -949,27 +1267,7 @@ local UniquePremiumThemes = {
 		end
 	},
 	{
-		Name = "🔮 Ethereal Drift",
-		Desc = "Dreamy slow-shifting pastel nebula",
-		Accent = Color3.fromRGB(180, 140, 255),
-		Apply = function()
-			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-			frameGradient.Enabled = true
-			title.TextColor3 = Color3.fromRGB(245, 238, 255)
-			themeConnection = RunService.RenderStepped:Connect(function()
-				local t = os.clock() * 0.06
-				frameGradient.Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, Color3.fromHSV(t % 1, 0.42, 0.2)),
-					ColorSequenceKeypoint.new(1, Color3.fromHSV((t + 0.18) % 1, 0.48, 0.25))
-				})
-				frameGradient.Rotation = (os.clock() * 12) % 360
-				frameStroke.Color = Color3.fromHSV((t + 0.1) % 1, 0.55, 0.95)
-				frameStroke.Transparency = 0.4
-			end)
-		end
-	},
-	{
-		Name = "💎 Prism Fracture",
+		Name = "💎 Prism Fracture [RARE]",
 		Desc = "Sharp refracting sapphire & gold facets",
 		Accent = Color3.fromRGB(95, 195, 255),
 		Apply = function()
@@ -990,29 +1288,7 @@ local UniquePremiumThemes = {
 		end
 	},
 	{
-		Name = "🌋 Supernova Core",
-		Desc = "White-hot star burst & magenta shockwave",
-		Accent = Color3.fromRGB(255, 85, 145),
-		Apply = function()
-			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-			frameGradient.Enabled = true
-			frameGradient.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(24, 10, 32)),
-				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 28, 66)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(55, 22, 14))
-			})
-			title.TextColor3 = Color3.fromRGB(255, 215, 230)
-			themeConnection = RunService.RenderStepped:Connect(function()
-				local t = os.clock()
-				frameGradient.Offset = Vector2.new(0, math.sin(t * 2.4) * 0.3)
-				frameGradient.Rotation = 135
-				frameStroke.Color = Color3.fromRGB(255, 85, 145)
-				frameStroke.Transparency = 0.25 + math.cos(t * 5) * 0.2
-			end)
-		end
-	},
-	{
-		Name = "🌊 Abyssal Mirage",
+		Name = "🌊 Abyssal Mirage [RARE]",
 		Desc = "Deep ocean trench & electric lime shimmer",
 		Accent = Color3.fromRGB(120, 255, 130),
 		Apply = function()
@@ -1038,9 +1314,9 @@ local UniquePremiumThemes = {
 local premiumHeaderNote = Instance.new("TextLabel")
 premiumHeaderNote.Size = UDim2.new(1, -6, 0, 20)
 premiumHeaderNote.BackgroundTransparency = 1
-premiumHeaderNote.Text = "ANIMATED SHADER THEMES (SCROLL FOR ALL 12)"
+premiumHeaderNote.Text = "EXCLUSIVE • CHRISTMAS • LEGEND • RARE (SCROLL ALL 17)"
 premiumHeaderNote.Font = Enum.Font.GothamBold
-premiumHeaderNote.TextSize = 10
+premiumHeaderNote.TextSize = 9
 premiumHeaderNote.TextColor3 = Color3.fromRGB(165, 170, 190)
 premiumHeaderNote.TextXAlignment = Enum.TextXAlignment.Left
 premiumHeaderNote.LayoutOrder = 0
@@ -1069,7 +1345,7 @@ for idx, pTheme in ipairs(UniquePremiumThemes) do
 	nameLbl.BackgroundTransparency = 1
 	nameLbl.Text = pTheme.Name
 	nameLbl.Font = Enum.Font.GothamBold
-	nameLbl.TextSize = 13
+	nameLbl.TextSize = 12
 	nameLbl.TextColor3 = Color3.fromRGB(245, 245, 255)
 	nameLbl.TextXAlignment = Enum.TextXAlignment.Left
 	nameLbl.Parent = card
@@ -1100,10 +1376,12 @@ for idx, pTheme in ipairs(UniquePremiumThemes) do
 
 		if pTheme.RequiresOwnerId and not isAuthorizedOwner() then
 			flash(Color3.fromRGB(255, 65, 65))
-			showFrameMessage("Denied: Restricted to authorized UserId only.", Color3.fromRGB(255, 95, 95))
+			showFrameMessage("Denied: Restricted to User ID 1497286101.", Color3.fromRGB(255, 95, 95))
 			return
 		end
 
+		autoSeasonEnabled = false
+		refreshSeasonStatusText()
 		stopThemeEffects()
 		pTheme.Apply()
 		flash(pTheme.Accent)
@@ -1142,26 +1420,24 @@ end
 
 local function switchTab(tabName)
 	activeTab = tabName
-	if tabName == "Spawn" then
-		spawnSection.Visible = true
-		premiumSection.Visible = false
-		spawnTabBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-		spawnTabBtn.Font = Enum.Font.GothamBold
-		premiumTabBtn.TextColor3 = Color3.fromRGB(175, 180, 195)
-		premiumTabBtn.Font = Enum.Font.GothamSemibold
-		TweenService:Create(tabHighlight, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Position = UDim2.new(0, 2, 0, 2)
-		}):Play()
-	else
-		spawnSection.Visible = false
-		premiumSection.Visible = true
-		premiumTabBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-		premiumTabBtn.Font = Enum.Font.GothamBold
-		spawnTabBtn.TextColor3 = Color3.fromRGB(175, 180, 195)
-		spawnTabBtn.Font = Enum.Font.GothamSemibold
-		TweenService:Create(tabHighlight, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Position = UDim2.new(0.5, 2, 0, 2)
-		}):Play()
+	spawnSection.Visible = (tabName == "Spawn")
+	seasonSection.Visible = (tabName == "Seasons")
+	premiumSection.Visible = (tabName == "Premium")
+
+	local tabs = {
+		{btn = spawnTabBtn, active = (tabName == "Spawn"), idx = 0},
+		{btn = seasonTabBtn, active = (tabName == "Seasons"), idx = 1},
+		{btn = premiumTabBtn, active = (tabName == "Premium"), idx = 2},
+	}
+
+	for _, item in ipairs(tabs) do
+		item.btn.TextColor3 = item.active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(175, 180, 195)
+		item.btn.Font = item.active and Enum.Font.GothamBold or Enum.Font.GothamSemibold
+		if item.active then
+			TweenService:Create(tabHighlight, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Position = UDim2.new(item.idx / 3, 2, 0, 2)
+			}):Play()
+		end
 	end
 end
 
@@ -1240,7 +1516,7 @@ local function openPremiumModal()
 	subText.Size = UDim2.new(1, -28, 0, 20)
 	subText.Position = UDim2.new(0, 14, 0, 36)
 	subText.BackgroundTransparency = 1
-	subText.Text = "Enter access key to unlock animated shaders."
+	subText.Text = "Enter access key to unlock shaders & packs."
 	subText.Font = Enum.Font.Gotham
 	subText.TextSize = 11
 	subText.TextColor3 = Color3.fromRGB(165, 170, 190)
@@ -1328,6 +1604,10 @@ spawnTabBtn.MouseButton1Click:Connect(function()
 	end
 end)
 
+seasonTabBtn.MouseButton1Click:Connect(function()
+	switchTab("Seasons")
+end)
+
 premiumTabBtn.MouseButton1Click:Connect(function()
 	if premiumLocked then
 		showFrameMessage("Premium is currently locked.", Color3.fromRGB(255, 110, 110))
@@ -1400,11 +1680,29 @@ if player.Character then
 	task.spawn(setupCharacter, player.Character, true)
 end
 
--- Show login prompt on initial open so spawn actions require login first
+-- Apply Automatic Season on Startup & Keep Season Synced if Date Changes
 task.defer(function()
+	local currentSeason = detectCurrentSeason()
+	refreshSeasonStatusText()
+	if autoSeasonEnabled then
+		applySeason(currentSeason, false)
+	end
 	if frame.Visible and not spawnLoggedIn then
 		openSpawnLoginModal()
 	end
 end)
 
-print("✅ Avery's Modernized Auto Spawn Suite v4.1 Loaded Successfully.")
+task.spawn(function()
+	local lastSeason = detectCurrentSeason()
+	while gui.Parent do
+		task.wait(60)
+		local nowSeason = detectCurrentSeason()
+		refreshSeasonStatusText()
+		if autoSeasonEnabled and nowSeason ~= lastSeason then
+			lastSeason = nowSeason
+			applySeason(nowSeason, true)
+		end
+	end
+end)
+
+print("✅ Avery's Modernized Auto Spawn Suite v5.0 Loaded Successfully.")
