@@ -1,4 +1,4 @@
--- Modernized & Fixed Auto-Spawn Script
+-- Modernized, Responsive & Tabbed Auto-Spawn Suite (v3.0)
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -6,13 +6,16 @@ local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
 
 local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
 
 local types = {"[INFO]", "[SYSTEM]", "[WARNING]", "[DEBUG]", "[NOTICE]", "[ALERT]"}
-local function randomType() return types[math.random(1, #types)] end
+local function randomType()
+	return types[math.random(1, #types)]
+end
 
 local function generateSessionHash()
 	local chars = "ABCDEF0123456789"
-	local hash = {}
+	local hash = table.create(12)
 	for i = 1, 12 do
 		local r = math.random(1, #chars)
 		hash[i] = chars:sub(r, r)
@@ -20,7 +23,9 @@ local function generateSessionHash()
 	return table.concat(hash)
 end
 
-local platform = UserInputService.TouchEnabled and "Mobile" or UserInputService.KeyboardEnabled and "Desktop" or "Unknown"
+local platform = UserInputService.TouchEnabled and "Mobile"
+	or UserInputService.KeyboardEnabled and "Desktop"
+	or "Unknown"
 local sessionHash = generateSessionHash()
 
 print(randomType() .. " Initializing secure session...")
@@ -34,64 +39,151 @@ print("[SYSTEM] Integrity check passed")
 local spawn1, spawn2 = nil, nil
 local activeSpawn = nil
 local activeTween = nil
+local themeConnection = nil
 
 local premiumKey = "Avery133"
 local premiumAttempts = 0
 local premiumLocked = false
 local premiumLockSeconds = 300
-local premiumLockTimer = nil
 
-local etherealActive = false
-local etherealTicker = 0
 local verified = false
+local isAnimatingWindow = false
+local activeTab = "Spawn" -- "Spawn" or "Premium"
 
 -- Core Screen GUI
 local gui = Instance.new("ScreenGui")
 gui.Name = "AverySpawnSuite"
 gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = player:WaitForChild("PlayerGui")
 
+-- Responsive Auto-Scaler (Adapts to Phone, Tablet, 1080p, 4K)
+local uiScale = Instance.new("UIScale")
+uiScale.Parent = gui
+
+local function updateResponsiveScale()
+	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+	local minAxis = math.min(vp.X, vp.Y)
+	-- Base design assumes ~720p height; clamps cleanly for tiny phones and 4K screens
+	local computed = math.clamp(minAxis / 680, 0.72, 1.35)
+	uiScale.Scale = computed
+end
+
+updateResponsiveScale()
+if camera then
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateResponsiveScale)
+end
+
 -- Modern Glassmorphic Main Frame
+local BASE_WIDTH, BASE_HEIGHT = 320, 420
+
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 300, 0, 380)
-frame.Position = UDim2.new(0.5, -150, 0.5, -190)
-frame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-frame.BackgroundTransparency = 0.15  -- Modern Acrylic Transparency
+frame.Name = "MainFrame"
+frame.Size = UDim2.new(0, BASE_WIDTH, 0, BASE_HEIGHT)
+frame.AnchorPoint = Vector2.new(0.5, 0.5)
+frame.Position = UDim2.new(0.5, 0, 0.5, 0)
+frame.BackgroundColor3 = Color3.fromRGB(15, 15, 22)
+frame.BackgroundTransparency = 0.12
 frame.BorderSizePixel = 0
 frame.Active = true
+frame.ClipsDescendants = true
 frame.Parent = gui
 
 local frameCorner = Instance.new("UICorner")
-frameCorner.CornerRadius = UDim.new(0, 16) -- Rounded Corners
+frameCorner.CornerRadius = UDim.new(0, 16)
 frameCorner.Parent = frame
 
 local frameStroke = Instance.new("UIStroke")
+frameStroke.Name = "BaseStroke"
 frameStroke.Color = Color3.fromRGB(255, 255, 255)
 frameStroke.Transparency = 0.85
-frameStroke.Thickness = 1
+frameStroke.Thickness = 1.2
 frameStroke.Parent = frame
 
--- Dynamic Title Bar
+-- Dynamic Background Gradient (Used by Unique Premium Themes)
+local frameGradient = Instance.new("UIGradient")
+frameGradient.Enabled = false
+frameGradient.Parent = frame
+
+-- Header: Title & Close Button
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, 0, 0, 45)
+title.Size = UDim2.new(1, -50, 0, 38)
+title.Position = UDim2.new(0, 16, 0, 4)
 title.BackgroundTransparency = 1
 title.Text = "Avery's Auto Spawn"
 title.Font = Enum.Font.GothamBold
 title.TextSize = 16
-title.TextColor3 = Color3.fromRGB(240, 240, 245)
+title.TextColor3 = Color3.fromRGB(245, 245, 250)
+title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = frame
 
--- Active Sub-indicator
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 30, 0, 30)
+closeBtn.Position = UDim2.new(1, -38, 0, 8)
+closeBtn.Text = "×"
+closeBtn.TextColor3 = Color3.fromRGB(185, 190, 205)
+closeBtn.BackgroundTransparency = 1
+closeBtn.Font = Enum.Font.GothamMedium
+closeBtn.TextSize = 22
+closeBtn.Parent = frame
+
+-- Persistent Active Spawn Status Pill (Stays visible across tabs)
+local statusPill = Instance.new("Frame")
+statusPill.Size = UDim2.new(1, -32, 0, 26)
+statusPill.Position = UDim2.new(0, 16, 0, 42)
+statusPill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+statusPill.BackgroundTransparency = 0.94
+statusPill.Parent = frame
+Instance.new("UICorner", statusPill).CornerRadius = UDim.new(0, 8)
+
 local indicator = Instance.new("TextLabel")
-indicator.Size = UDim2.new(1, -30, 0, 20)
-indicator.Position = UDim2.new(0, 15, 0, 45)
+indicator.Size = UDim2.new(1, -16, 1, 0)
+indicator.Position = UDim2.new(0, 10, 0, 0)
 indicator.BackgroundTransparency = 1
-indicator.Text = "● Active: None"
-indicator.TextColor3 = Color3.fromRGB(150, 155, 170)
+indicator.Text = "● Active Target: None"
+indicator.TextColor3 = Color3.fromRGB(160, 165, 180)
 indicator.Font = Enum.Font.GothamMedium
-indicator.TextSize = 13
+indicator.TextSize = 12
 indicator.TextXAlignment = Enum.TextXAlignment.Left
-indicator.Parent = frame
+indicator.Parent = statusPill
+
+-- Segmented Navigation Bar (Separates Spawn Controls & Premium Themes)
+local tabBar = Instance.new("Frame")
+tabBar.Size = UDim2.new(1, -32, 0, 32)
+tabBar.Position = UDim2.new(0, 16, 0, 76)
+tabBar.BackgroundColor3 = Color3.fromRGB(10, 10, 15)
+tabBar.BackgroundTransparency = 0.45
+tabBar.Parent = frame
+Instance.new("UICorner", tabBar).CornerRadius = UDim.new(0, 9)
+
+local tabHighlight = Instance.new("Frame")
+tabHighlight.Size = UDim2.new(0.5, -4, 1, -4)
+tabHighlight.Position = UDim2.new(0, 2, 0, 2)
+tabHighlight.BackgroundColor3 = Color3.fromRGB(55, 60, 80)
+tabHighlight.BackgroundTransparency = 0.2
+tabHighlight.Parent = tabBar
+Instance.new("UICorner", tabHighlight).CornerRadius = UDim.new(0, 7)
+
+local spawnTabBtn = Instance.new("TextButton")
+spawnTabBtn.Size = UDim2.new(0.5, 0, 1, 0)
+spawnTabBtn.BackgroundTransparency = 1
+spawnTabBtn.Text = "Spawn Controls"
+spawnTabBtn.Font = Enum.Font.GothamBold
+spawnTabBtn.TextSize = 12
+spawnTabBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+spawnTabBtn.ZIndex = 2
+spawnTabBtn.Parent = tabBar
+
+local premiumTabBtn = Instance.new("TextButton")
+premiumTabBtn.Size = UDim2.new(0.5, 0, 1, 0)
+premiumTabBtn.Position = UDim2.new(0.5, 0, 0, 0)
+premiumTabBtn.BackgroundTransparency = 1
+premiumTabBtn.Text = "✨ Premium"
+premiumTabBtn.Font = Enum.Font.GothamSemibold
+premiumTabBtn.TextSize = 12
+premiumTabBtn.TextColor3 = Color3.fromRGB(180, 185, 200)
+premiumTabBtn.ZIndex = 2
+premiumTabBtn.Parent = tabBar
 
 -- Visual Notification Flash
 local function flash(color)
@@ -101,465 +193,912 @@ local function flash(color)
 	flashObj.Transparency = 0
 	flashObj.Parent = frame
 	TweenService:Create(flashObj, TweenInfo.new(0.4), {Transparency = 1}):Play()
-	Debris:AddItem(flashObj, 0.4)
+	Debris:AddItem(flashObj, 0.42)
 end
 
 local function updateIndicator()
-	if activeSpawn == spawn1 then
-		indicator.Text = "● Active: Spawn 1"
-		indicator.TextColor3 = Color3.fromRGB(0, 210, 255)
-	elseif activeSpawn == spawn2 then
-		indicator.Text = "● Active: Spawn 2"
-		indicator.TextColor3 = Color3.fromRGB(170, 100, 255)
+	if activeSpawn and activeSpawn == spawn1 then
+		indicator.Text = "● Active Target: Spawn 1"
+		indicator.TextColor3 = Color3.fromRGB(0, 220, 255)
+	elseif activeSpawn and activeSpawn == spawn2 then
+		indicator.Text = "● Active Target: Spawn 2"
+		indicator.TextColor3 = Color3.fromRGB(185, 115, 255)
 	else
-		indicator.Text = "● Active: None"
-		indicator.TextColor3 = Color3.fromRGB(150, 155, 170)
+		indicator.Text = "● Active Target: None"
+		indicator.TextColor3 = Color3.fromRGB(160, 165, 180)
 	end
 end
-
--- Scrolling Engine
-local buttonContainer = Instance.new("ScrollingFrame")
-buttonContainer.Size = UDim2.new(1, -20, 1, -125)
-buttonContainer.Position = UDim2.new(0, 10, 0, 75)
-buttonContainer.BackgroundTransparency = 1
-buttonContainer.ScrollBarThickness = 2
-buttonContainer.ScrollBarImageColor3 = Color3.fromRGB(80, 80, 90)
-buttonContainer.Parent = frame
-
-local listLayout = Instance.new("UIListLayout")
-listLayout.Padding = UDim.new(0, 8)
-listLayout.SortOrder = Enum.SortOrder.LayoutOrder
-listLayout.Parent = buttonContainer
-
-listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-	buttonContainer.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 10)
-end)
-
--- Universal Modern Button Constructor
-local function createButton(text, order, parent, isSecondary)
-	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(1, -4, 0, 36)
-	btn.BackgroundColor3 = isSecondary and Color3.fromRGB(30, 30, 40) or Color3.fromRGB(40, 40, 50)
-	btn.BackgroundTransparency = 0.3
-	btn.Text = text
-	btn.TextColor3 = Color3.fromRGB(240, 240, 250)
-	btn.Font = Enum.Font.GothamSemibold
-	btn.TextSize = 13
-	btn.LayoutOrder = order
-	btn.AutoButtonColor = false
-	
-	local btnCorner = Instance.new("UICorner")
-	btnCorner.CornerRadius = UDim.new(0, 8)
-	btnCorner.Parent = btn
-	
-	local btnStroke = Instance.new("UIStroke")
-	btnStroke.Color = Color3.fromRGB(255, 255, 255)
-	btnStroke.Transparency = 0.95
-	btnStroke.Parent = btn
-
-	btn.Parent = parent
-
-	btn.MouseEnter:Connect(function()
-		TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundTransparency = 0, TextColor3 = Color3.fromRGB(255, 255, 255)}):Play()
-	end)
-	btn.MouseLeave:Connect(function()
-		TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundTransparency = 0.3, TextColor3 = Color3.fromRGB(240, 240, 250)}):Play()
-	end)
-
-	return btn
-end
-
--- Layout Population
-local set1     = createButton("Set Spawn Point 1", 1, buttonContainer, false)
-local use1     = createButton("Toggle Auto Spawn 1", 2, buttonContainer, true)
-local tp1      = createButton("Teleport to Spawn 1", 3, buttonContainer, true)
-local set2     = createButton("Set Spawn Point 2", 4, buttonContainer, false)
-local use2     = createButton("Toggle Auto Spawn 2", 5, buttonContainer, true)
-local tp2      = createButton("Teleport to Spawn 2", 6, buttonContainer, true)
-local clearBtn = createButton("Clear Active Targets", 7, buttonContainer, false)
-local themeBtn = createButton("Cycle Visual Themes", 8, buttonContainer, false)
-local premiumBtn = createButton("✨ Access Premium Themes", 9, buttonContainer, false)
-
--- Modern Window Controls
-local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.new(0, 28, 0, 28)
-closeBtn.Position = UDim2.new(1, -38, 0, 10)
-closeBtn.Text = "×"
-closeBtn.TextColor3 = Color3.fromRGB(180, 185, 200)
-closeBtn.BackgroundTransparency = 1
-closeBtn.Font = Enum.Font.GothamMedium
-closeBtn.TextSize = 22
-closeBtn.Parent = frame
-
-local openBtn = Instance.new("TextButton")
-openBtn.Size = UDim2.new(0, 50, 0, 50)
-openBtn.Position = UDim2.new(0, 20, 1, -70)
-openBtn.Text = "⚙️"
-openBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-openBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
-openBtn.BackgroundTransparency = 0.2
-openBtn.Visible = false
-openBtn.Font = Enum.Font.GothamBold
-openBtn.TextSize = 20
-openBtn.Parent = gui
-
-local openCorner = Instance.new("UICorner")
-openCorner.CornerRadius = UDim.new(1, 0) -- Perfect Circle
-openCorner.Parent = openBtn
-
-local openStroke = Instance.new("UIStroke")
-openStroke.Color = Color3.fromRGB(255, 255, 255)
-openStroke.Transparency = 0.8
-openStroke.Parent = openBtn
-
--- Smooth Window Management Toggle Animations
-openBtn.MouseButton1Click:Connect(function()
-	frame.Visible = true
-	frame.Size = UDim2.new(0, 300, 0, 0)
-	buttonContainer.Visible = false
-	TweenService:Create(frame, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(0, 300, 0, 380)}):Play()
-	task.delay(0.15, function() buttonContainer.Visible = true end)
-	openBtn.Visible = false
-end)
-
-closeBtn.MouseButton1Click:Connect(function()
-	buttonContainer.Visible = false
-	local t = TweenService:Create(frame, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Size = UDim2.new(0, 300, 0, 0)})
-	t:Play()
-	t.Completed:Connect(function()
-		frame.Visible = false
-		openBtn.Visible = true
-	end)
-end)
-
--- Dynamic Smooth Draggable UI System Engine
-local function makeDraggable(targetFrame)
-	local dragging, dragInput, dragStart, startPos
-	targetFrame.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = true
-			dragStart = input.Position
-			startPos = targetFrame.Position
-			input.Changed:Connect(function()
-				if input.UserInputState == Enum.UserInputState.End then dragging = false end
-			end)
-		end
-	end)
-	targetFrame.InputChanged:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-			dragInput = input
-		end
-	end)
-	UserInputService.InputChanged:Connect(function(input)
-		if input == dragInput and dragging then
-			local delta = input.Position - dragStart
-			TweenService:Create(targetFrame, TweenInfo.new(0.08, Enum.EasingStyle.Out), {
-				Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-			}):Play()
-		end
-	end)
-end
-makeDraggable(frame)
-makeDraggable(openBtn)
-
--- Core Functional Bindings
-set1.MouseButton1Click:Connect(function()
-	local char = player.Character
-	if char and char:FindFirstChild("HumanoidRootPart") then
-		spawn1 = char.HumanoidRootPart.CFrame
-		updateIndicator()
-		flash(Color3.fromRGB(0, 210, 255))
-	end
-end)
-
-set2.MouseButton1Click:Connect(function()
-	local char = player.Character
-	if char and char:FindFirstChild("HumanoidRootPart") then
-		spawn2 = char.HumanoidRootPart.CFrame
-		updateIndicator()
-		flash(Color3.fromRGB(170, 100, 255))
-	end
-end)
-
-use1.MouseButton1Click:Connect(function()
-	if spawn1 then activeSpawn = spawn1 updateIndicator() flash(Color3.fromRGB(255, 255, 255)) end
-end)
-
-use2.MouseButton1Click:Connect(function()
-	if spawn2 then activeSpawn = spawn2 updateIndicator() flash(Color3.fromRGB(255, 255, 255)) end
-end)
-
-tp1.MouseButton1Click:Connect(function()
-	if spawn1 and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-		player.Character.HumanoidRootPart.CFrame = spawn1
-	end
-end)
-
-tp2.MouseButton1Click:Connect(function()
-	if spawn2 and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-		player.Character.HumanoidRootPart.CFrame = spawn2
-	end
-end)
-
-clearBtn.MouseButton1Click:Connect(function()
-	activeSpawn = nil
-	if activeTween then activeTween:Cancel() activeTween = nil end
-	updateIndicator()
-	flash(Color3.fromRGB(240, 70, 70))
-end)
-
--- Clean Theme Engine Configuration
-local Themes = {
-	["Dark"] = {BG = Color3.fromRGB(15, 15, 20), Text = Color3.fromRGB(240, 240, 245)},
-	["Light"] = {BG = Color3.fromRGB(245, 245, 250), Text = Color3.fromRGB(20, 20, 30)},
-	["Emerald"] = {BG = Color3.fromRGB(10, 28, 20), Text = Color3.fromRGB(190, 255, 210)},
-	["Nordic Ocean"] = {BG = Color3.fromRGB(15, 25, 35), Text = Color3.fromRGB(200, 230, 255)},
-	["Cyberpunk"] = {BG = Color3.fromRGB(25, 10, 25), Text = Color3.fromRGB(255, 100, 200)},
-	["Rainbow"] = {}
-}
-local themeNames = {"Dark", "Light", "Emerald", "Nordic Ocean", "Cyberpunk", "Rainbow"}
-local themeIndex = 1
-local rainbowActive = false
-
-local function applyTheme(theme)
-	etherealActive = false
-	if theme == "Rainbow" then
-		rainbowActive = true
-	else
-		rainbowActive = false
-		local data = Themes[theme]
-		TweenService:Create(frame, TweenInfo.new(0.3), {BackgroundColor3 = data.BG}):Play()
-		title.TextColor3 = data.Text
-	end
-end
-
-themeBtn.MouseButton1Click:Connect(function()
-	themeIndex = (themeIndex % #themeNames) + 1
-	applyTheme(themeNames[themeIndex])
-end)
 
 -- Frame Feedback Messaging Utility
 local function showFrameMessage(message, color)
-	if frame:FindFirstChild("TempMsg") then frame.TempMsg:Destroy() end
+	local existing = frame:FindFirstChild("TempMsg")
+	if existing then
+		existing:Destroy()
+	end
 	local msg = Instance.new("TextLabel")
 	msg.Name = "TempMsg"
-	msg.Size = UDim2.new(1, -30, 0, 30)
-	msg.Position = UDim2.new(0, 15, 1, -42)
+	msg.Size = UDim2.new(1, -32, 0, 22)
+	msg.Position = UDim2.new(0, 16, 1, -28)
 	msg.BackgroundTransparency = 1
 	msg.Text = message
 	msg.Font = Enum.Font.GothamMedium
 	msg.TextSize = 12
 	msg.TextColor3 = color or Color3.fromRGB(255, 255, 255)
+	msg.TextTruncate = Enum.TextTruncate.AtEnd
 	msg.Parent = frame
 	Debris:AddItem(msg, 3)
 end
 
--- Premium Interface Overlay Module
-local premiumFrame = Instance.new("Frame")
-premiumFrame.Size = UDim2.new(1, 0, 1, 0)
-premiumFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 18)
-premiumFrame.BackgroundTransparency = 0.05
-premiumFrame.BorderSizePixel = 0
-premiumFrame.Visible = false
-premiumFrame.Parent = frame
-Instance.new("UICorner", premiumFrame).CornerRadius = UDim.new(0, 16)
+-- Helper to Create Scrolling Section Containers
+local function createSectionScroll(name, visible)
+	local scroller = Instance.new("ScrollingFrame")
+	scroller.Name = name
+	scroller.Size = UDim2.new(1, -24, 1, -148)
+	scroller.Position = UDim2.new(0, 12, 0, 116)
+	scroller.BackgroundTransparency = 1
+	scroller.ScrollBarThickness = 2
+	scroller.ScrollBarImageColor3 = Color3.fromRGB(120, 125, 140)
+	scroller.CanvasSize = UDim2.new(0, 0, 0, 0)
+	scroller.Visible = visible
+	scroller.Parent = frame
 
-local backArrow = Instance.new("TextButton")
-backArrow.Size = UDim2.new(0, 30, 0, 30)
-backArrow.Position = UDim2.new(0, 12, 0, 12)
-backArrow.Text = "←"
-backArrow.TextColor3 = Color3.fromRGB(200, 200, 210)
-backArrow.BackgroundTransparency = 1
-backArrow.Font = Enum.Font.GothamBold
-backArrow.TextSize = 18
-backArrow.Parent = premiumFrame
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = scroller
 
-backArrow.MouseButton1Click:Connect(function() premiumFrame.Visible = false end)
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		scroller.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 10)
+	end)
 
-local premiumScroll = Instance.new("ScrollingFrame")
-premiumScroll.Size = UDim2.new(1, -20, 1, -60)
-premiumScroll.Position = UDim2.new(0, 10, 0, 50)
-premiumScroll.BackgroundTransparency = 1
-premiumScroll.ScrollBarThickness = 2
-premiumScroll.Parent = premiumFrame
+	return scroller
+end
 
-local pListLayout = Instance.new("UIListLayout")
-pListLayout.Padding = UDim.new(0, 6)
-pListLayout.SortOrder = Enum.SortOrder.LayoutOrder
-pListLayout.Parent = premiumScroll
+local spawnSection = createSectionScroll("SpawnSection", true)
+local premiumSection = createSectionScroll("PremiumSection", false)
 
-pListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-	premiumScroll.CanvasSize = UDim2.new(0, 0, 0, pListLayout.AbsoluteContentSize.Y + 10)
-end)
+-- Universal Modern Button Constructor
+local function createButton(text, order, parent, isSecondary)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -4, 0, 36)
+	btn.BackgroundColor3 = isSecondary and Color3.fromRGB(30, 32, 44) or Color3.fromRGB(44, 46, 62)
+	btn.BackgroundTransparency = 0.25
+	btn.Text = text
+	btn.TextColor3 = Color3.fromRGB(245, 245, 252)
+	btn.Font = Enum.Font.GothamSemibold
+	btn.TextSize = 13
+	btn.LayoutOrder = order
+	btn.AutoButtonColor = false
 
-local premiumThemes = {
-	{"Neo Aura", Color3.fromRGB(150, 0, 255)},
-	{"Cyber Grid", Color3.fromRGB(0, 160, 255)},
-	{"Polar Aurora", Color3.fromRGB(0, 235, 170)},
-	{"Volcanic Core", Color3.fromRGB(235, 40, 40)},
-	{"Deep Plasma", Color3.fromRGB(200, 0, 160)},
-	{"Ethereal Drift", Color3.fromRGB(110, 70, 210)}
-}
+	local btnCorner = Instance.new("UICorner")
+	btnCorner.CornerRadius = UDim.new(0, 9)
+	btnCorner.Parent = btn
 
-for idx, data in ipairs(premiumThemes) do
-	local pName, pColor = data[1], data[2]
-	local btn = createButton(pName, idx, premiumScroll, false)
-	btn.BackgroundColor3 = pColor
-	btn.BackgroundTransparency = 0.6
-	
-	btn.MouseButton1Click:Connect(function()
-		if premiumLocked then return end
-		if pName == "Ethereal Drift" then
-			etherealActive = true
-		else
-			etherealActive = false
-			TweenService:Create(frame, TweenInfo.new(0.4), {BackgroundColor3 = pColor}):Play()
+	local btnStroke = Instance.new("UIStroke")
+	btnStroke.Color = Color3.fromRGB(255, 255, 255)
+	btnStroke.Transparency = 0.92
+	btnStroke.Parent = btn
+
+	btn.Parent = parent
+
+	btn.MouseEnter:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.15), {
+			BackgroundTransparency = 0.05,
+			TextColor3 = Color3.fromRGB(255, 255, 255)
+		}):Play()
+	end)
+
+	btn.MouseLeave:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.15), {
+			BackgroundTransparency = 0.25,
+			TextColor3 = Color3.fromRGB(245, 245, 252)
+		}):Play()
+	end)
+
+	return btn
+end
+
+-- Populate Spawn Section
+local set1 = createButton("Set Spawn Point 1", 1, spawnSection, false)
+local use1 = createButton("Toggle Auto Spawn 1", 2, spawnSection, true)
+local tp1 = createButton("Teleport to Spawn 1", 3, spawnSection, true)
+local set2 = createButton("Set Spawn Point 2", 4, spawnSection, false)
+local use2 = createButton("Toggle Auto Spawn 2", 5, spawnSection, true)
+local tp2 = createButton("Teleport to Spawn 2", 6, spawnSection, true)
+local clearBtn = createButton("Clear Active Targets", 7, spawnSection, false)
+local themeBtn = createButton("Cycle Default Themes (10)", 8, spawnSection, false)
+
+-- Reopen Floating Button
+local openBtn = Instance.new("TextButton")
+openBtn.Name = "ReopenButton"
+openBtn.Size = UDim2.new(0, 50, 0, 50)
+openBtn.Position = UDim2.new(0, 20, 1, -70)
+openBtn.Text = "⚙️"
+openBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+openBtn.BackgroundColor3 = Color3.fromRGB(22, 24, 34)
+openBtn.BackgroundTransparency = 0.15
+openBtn.Visible = false
+openBtn.Font = Enum.Font.GothamBold
+openBtn.TextSize = 20
+openBtn.Parent = gui
+
+Instance.new("UICorner", openBtn).CornerRadius = UDim.new(1, 0)
+local openStroke = Instance.new("UIStroke")
+openStroke.Color = Color3.fromRGB(255, 255, 255)
+openStroke.Transparency = 0.8
+openStroke.Parent = openBtn
+
+-- Smooth Window Open/Close Animations
+local function openWindow()
+	if isAnimatingWindow or frame.Visible then return end
+	isAnimatingWindow = true
+	openBtn.Visible = false
+	frame.Visible = true
+	frame.Size = UDim2.new(0, BASE_WIDTH, 0, 0)
+	spawnSection.Visible = false
+	premiumSection.Visible = false
+
+	local tween = TweenService:Create(
+		frame,
+		TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{Size = UDim2.new(0, BASE_WIDTH, 0, BASE_HEIGHT)}
+	)
+	tween:Play()
+
+	task.delay(0.14, function()
+		if frame.Visible then
+			spawnSection.Visible = (activeTab == "Spawn")
+			premiumSection.Visible = (activeTab == "Premium")
 		end
-		title.TextColor3 = Color3.fromRGB(255, 255, 255)
+	end)
+
+	tween.Completed:Connect(function()
+		isAnimatingWindow = false
 	end)
 end
 
--- Security warning prompt creation popup
+local function closeWindow()
+	if isAnimatingWindow or not frame.Visible then return end
+	isAnimatingWindow = true
+	spawnSection.Visible = false
+	premiumSection.Visible = false
+
+	local tween = TweenService:Create(
+		frame,
+		TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{Size = UDim2.new(0, BASE_WIDTH, 0, 0)}
+	)
+	tween:Play()
+	tween.Completed:Connect(function()
+		frame.Visible = false
+		frame.Size = UDim2.new(0, BASE_WIDTH, 0, BASE_HEIGHT)
+		openBtn.Visible = true
+		isAnimatingWindow = false
+	end)
+end
+
+openBtn.MouseButton1Click:Connect(openWindow)
+closeBtn.MouseButton1Click:Connect(closeWindow)
+
+-- Single Shared Draggable System (Scale-Aware)
+local activeDragTarget = nil
+local dragInput = nil
+local dragStart = nil
+local startPos = nil
+
+local function registerDraggable(targetFrame)
+	targetFrame.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			activeDragTarget = targetFrame
+			dragStart = input.Position
+			startPos = targetFrame.Position
+		end
+	end)
+
+	targetFrame.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+end
+
+UserInputService.InputChanged:Connect(function(input)
+	if activeDragTarget and input == dragInput then
+		local scale = uiScale.Scale
+		local delta = (input.Position - dragStart) / scale
+		TweenService:Create(activeDragTarget, TweenInfo.new(0.06, Enum.EasingStyle.Out), {
+			Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		}):Play()
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		activeDragTarget = nil
+		dragInput = nil
+	end
+end)
+
+registerDraggable(frame)
+registerDraggable(openBtn)
+
+-- Helper to Get HumanoidRootPart
+local function getHRP()
+	local char = player.Character
+	return char and char:FindFirstChild("HumanoidRootPart")
+end
+
+-- Core Spawn Functional Bindings
+set1.MouseButton1Click:Connect(function()
+	local hrp = getHRP()
+	if hrp then
+		spawn1 = hrp.CFrame
+		updateIndicator()
+		flash(Color3.fromRGB(0, 220, 255))
+		showFrameMessage("Spawn 1 saved.", Color3.fromRGB(0, 220, 255))
+	end
+end)
+
+set2.MouseButton1Click:Connect(function()
+	local hrp = getHRP()
+	if hrp then
+		spawn2 = hrp.CFrame
+		updateIndicator()
+		flash(Color3.fromRGB(185, 115, 255))
+		showFrameMessage("Spawn 2 saved.", Color3.fromRGB(185, 115, 255))
+	end
+end)
+
+use1.MouseButton1Click:Connect(function()
+	if not spawn1 then
+		showFrameMessage("Set Spawn 1 first.", Color3.fromRGB(255, 185, 60))
+		return
+	end
+	if activeSpawn == spawn1 then
+		activeSpawn = nil
+		showFrameMessage("Auto Spawn 1 disabled.", Color3.fromRGB(200, 200, 210))
+	else
+		activeSpawn = spawn1
+		showFrameMessage("Auto Spawn 1 enabled.", Color3.fromRGB(0, 220, 255))
+	end
+	updateIndicator()
+	flash(Color3.fromRGB(255, 255, 255))
+end)
+
+use2.MouseButton1Click:Connect(function()
+	if not spawn2 then
+		showFrameMessage("Set Spawn 2 first.", Color3.fromRGB(255, 185, 60))
+		return
+	end
+	if activeSpawn == spawn2 then
+		activeSpawn = nil
+		showFrameMessage("Auto Spawn 2 disabled.", Color3.fromRGB(200, 200, 210))
+	else
+		activeSpawn = spawn2
+		showFrameMessage("Auto Spawn 2 enabled.", Color3.fromRGB(185, 115, 255))
+	end
+	updateIndicator()
+	flash(Color3.fromRGB(255, 255, 255))
+end)
+
+tp1.MouseButton1Click:Connect(function()
+	local hrp = getHRP()
+	if spawn1 and hrp then
+		hrp.CFrame = spawn1
+		flash(Color3.fromRGB(0, 220, 255))
+	else
+		showFrameMessage("Spawn 1 is not set.", Color3.fromRGB(255, 185, 60))
+	end
+end)
+
+tp2.MouseButton1Click:Connect(function()
+	local hrp = getHRP()
+	if spawn2 and hrp then
+		hrp.CFrame = spawn2
+		flash(Color3.fromRGB(185, 115, 255))
+	else
+		showFrameMessage("Spawn 2 is not set.", Color3.fromRGB(255, 185, 60))
+	end
+end)
+
+clearBtn.MouseButton1Click:Connect(function()
+	activeSpawn = nil
+	if activeTween then
+		activeTween:Cancel()
+		activeTween = nil
+	end
+	updateIndicator()
+	flash(Color3.fromRGB(240, 70, 70))
+	showFrameMessage("Active target cleared.", Color3.fromRGB(240, 110, 110))
+end)
+
+-- Dynamic Theme & Shader Engine
+local function stopThemeEffects()
+	if themeConnection then
+		themeConnection:Disconnect()
+		themeConnection = nil
+	end
+	frameGradient.Enabled = false
+	frameStroke.Color = Color3.fromRGB(255, 255, 255)
+	frameStroke.Transparency = 0.85
+end
+
+-- Expanded 10 Default Themes
+local DefaultThemes = {
+	{Name = "Midnight",     BG = Color3.fromRGB(15, 15, 22),   Text = Color3.fromRGB(245, 245, 250), Stroke = Color3.fromRGB(255, 255, 255)},
+	{Name = "Daylight",     BG = Color3.fromRGB(238, 240, 248),Text = Color3.fromRGB(22, 24, 34),    Stroke = Color3.fromRGB(40, 45, 60)},
+	{Name = "Emerald",      BG = Color3.fromRGB(10, 30, 22),   Text = Color3.fromRGB(185, 255, 215), Stroke = Color3.fromRGB(50, 220, 140)},
+	{Name = "Nordic Ocean", BG = Color3.fromRGB(14, 26, 40),   Text = Color3.fromRGB(195, 230, 255), Stroke = Color3.fromRGB(80, 180, 255)},
+	{Name = "Cyberpunk",    BG = Color3.fromRGB(28, 10, 30),   Text = Color3.fromRGB(255, 110, 210), Stroke = Color3.fromRGB(255, 60, 180)},
+	{Name = "Crimson Dusk", BG = Color3.fromRGB(32, 12, 16),   Text = Color3.fromRGB(255, 195, 200), Stroke = Color3.fromRGB(235, 65, 80)},
+	{Name = "Sunset Amber", BG = Color3.fromRGB(34, 20, 10),   Text = Color3.fromRGB(255, 220, 175), Stroke = Color3.fromRGB(255, 155, 50)},
+	{Name = "Royal Velvet", BG = Color3.fromRGB(22, 14, 38),   Text = Color3.fromRGB(225, 200, 255), Stroke = Color3.fromRGB(165, 105, 255)},
+	{Name = "Frostbite",    BG = Color3.fromRGB(18, 34, 42),   Text = Color3.fromRGB(215, 250, 255), Stroke = Color3.fromRGB(130, 235, 255)},
+	{Name = "Rainbow",      Dynamic = "Rainbow"}
+}
+local themeIndex = 1
+
+local function applyDefaultTheme(entry)
+	stopThemeEffects()
+	if entry.Dynamic == "Rainbow" then
+		title.TextColor3 = Color3.fromRGB(255, 255, 255)
+		themeConnection = RunService.RenderStepped:Connect(function()
+			local h = (os.clock() * 0.14) % 1
+			frame.BackgroundColor3 = Color3.fromHSV(h, 0.55, 0.18)
+			frameStroke.Color = Color3.fromHSV((h + 0.2) % 1, 0.75, 0.9)
+			frameStroke.Transparency = 0.45
+		end)
+	else
+		TweenService:Create(frame, TweenInfo.new(0.3), {BackgroundColor3 = entry.BG}):Play()
+		title.TextColor3 = entry.Text
+		frameStroke.Color = entry.Stroke
+		frameStroke.Transparency = 0.72
+	end
+end
+
+themeBtn.MouseButton1Click:Connect(function()
+	themeIndex = (themeIndex % #DefaultThemes) + 1
+	local chosen = DefaultThemes[themeIndex]
+	applyDefaultTheme(chosen)
+	showFrameMessage("Theme: " .. chosen.Name, chosen.Stroke or Color3.fromRGB(200, 220, 255))
+end)
+
+-- 8 Super Unique Animated Premium Themes (Shader-Style Gradients + Pulsing Borders)
+local UniquePremiumThemes = {
+	{
+		Name = "🌌 Singularity",
+		Desc = "Rotating black-hole event horizon",
+		Accent = Color3.fromRGB(165, 90, 255),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(10, 6, 20)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(48, 16, 85)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 8, 24))
+			})
+			title.TextColor3 = Color3.fromRGB(230, 205, 255)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = (t * 45) % 360
+				frameStroke.Color = Color3.fromRGB(165, 90, 255)
+				frameStroke.Transparency = 0.35 + math.sin(t * 3) * 0.25
+			end)
+		end
+	},
+	{
+		Name = "☀️ Solar Flare",
+		Desc = "Pulsing molten plasma waves",
+		Accent = Color3.fromRGB(255, 145, 35),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(45, 12, 8)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(115, 42, 10)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(35, 10, 8))
+			})
+			title.TextColor3 = Color3.fromRGB(255, 225, 175)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = 35 + math.sin(t * 1.5) * 25
+				frameGradient.Offset = Vector2.new(math.sin(t * 2) * 0.25, 0)
+				frameStroke.Color = Color3.fromRGB(255, 145, 35)
+				frameStroke.Transparency = 0.3 + math.cos(t * 4) * 0.2
+			end)
+		end
+	},
+	{
+		Name = "🪼 Bioluminescence",
+		Desc = "Deep abyssal breathing cyan currents",
+		Accent = Color3.fromRGB(0, 255, 210),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(6, 22, 32)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(10, 62, 68)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(6, 18, 28))
+			})
+			title.TextColor3 = Color3.fromRGB(185, 255, 245)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = 90 + math.cos(t * 1.2) * 30
+				frameStroke.Color = Color3.fromRGB(0, 255, 210)
+				frameStroke.Transparency = 0.35 + math.sin(t * 2.5) * 0.3
+			end)
+		end
+	},
+	{
+		Name = "🪩 Hologram Matrix",
+		Desc = "Prismatic iridescent cyber sheen",
+		Accent = Color3.fromRGB(120, 240, 255),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			title.TextColor3 = Color3.fromRGB(255, 255, 255)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock() * 0.2
+				local c1 = Color3.fromHSV(t % 1, 0.55, 0.22)
+				local c2 = Color3.fromHSV((t + 0.33) % 1, 0.6, 0.28)
+				local c3 = Color3.fromHSV((t + 0.66) % 1, 0.55, 0.22)
+				frameGradient.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, c1),
+					ColorSequenceKeypoint.new(0.5, c2),
+					ColorSequenceKeypoint.new(1, c3)
+				})
+				frameGradient.Rotation = (os.clock() * 30) % 360
+				frameStroke.Color = Color3.fromHSV((t + 0.15) % 1, 0.7, 1)
+				frameStroke.Transparency = 0.35
+			end)
+		end
+	},
+	{
+		Name = "🌑 Blood Moon",
+		Desc = "Obsidian eclipse with crimson sweep",
+		Accent = Color3.fromRGB(235, 35, 55),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(12, 8, 10)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(78, 10, 18)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 8, 10))
+			})
+			title.TextColor3 = Color3.fromRGB(255, 190, 195)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Offset = Vector2.new(math.sin(t * 1.1) * 0.45, 0)
+				frameGradient.Rotation = 25
+				frameStroke.Color = Color3.fromRGB(235, 35, 55)
+				frameStroke.Transparency = 0.3 + math.sin(t * 2.2) * 0.25
+			end)
+		end
+	},
+	{
+		Name = "✨ Aurora Borealis",
+		Desc = "Northern lights emerald-violet ribbon",
+		Accent = Color3.fromRGB(65, 245, 175),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(12, 38, 36)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(18, 65, 52)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(36, 18, 64))
+			})
+			title.TextColor3 = Color3.fromRGB(210, 255, 235)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = 60 + math.sin(t * 0.9) * 40
+				frameStroke.Color = Color3.fromRGB(65, 245, 175)
+				frameStroke.Transparency = 0.35
+			end)
+		end
+	},
+	{
+		Name = "⚡ Cyber Glitch",
+		Desc = "Electric cyan & magenta chromatic shift",
+		Accent = Color3.fromRGB(0, 230, 255),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(10, 32, 48)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(22, 14, 38)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(52, 10, 42))
+			})
+			title.TextColor3 = Color3.fromRGB(220, 250, 255)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = -35 + math.cos(t * 2.5) * 15
+				local flip = math.sin(t * 5) > 0
+				frameStroke.Color = flip and Color3.fromRGB(0, 230, 255) or Color3.fromRGB(255, 45, 180)
+				frameStroke.Transparency = 0.3
+			end)
+		end
+	},
+	{
+		Name = "🔮 Ethereal Drift",
+		Desc = "Dreamy slow-shifting pastel nebula",
+		Accent = Color3.fromRGB(180, 140, 255),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			title.TextColor3 = Color3.fromRGB(245, 238, 255)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock() * 0.06
+				frameGradient.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, Color3.fromHSV(t % 1, 0.42, 0.2)),
+					ColorSequenceKeypoint.new(1, Color3.fromHSV((t + 0.18) % 1, 0.48, 0.25))
+				})
+				frameGradient.Rotation = (os.clock() * 12) % 360
+				frameStroke.Color = Color3.fromHSV((t + 0.1) % 1, 0.55, 0.95)
+				frameStroke.Transparency = 0.4
+			end)
+		end
+	}
+}
+
+-- Populate Separate Premium Section
+local premiumHeaderNote = Instance.new("TextLabel")
+premiumHeaderNote.Size = UDim2.new(1, -4, 0, 20)
+premiumHeaderNote.BackgroundTransparency = 1
+premiumHeaderNote.Text = "ANIMATED SHADER THEMES (8)"
+premiumHeaderNote.Font = Enum.Font.GothamBold
+premiumHeaderNote.TextSize = 10
+premiumHeaderNote.TextColor3 = Color3.fromRGB(165, 170, 190)
+premiumHeaderNote.TextXAlignment = Enum.TextXAlignment.Left
+premiumHeaderNote.LayoutOrder = 0
+premiumHeaderNote.Parent = premiumSection
+
+for idx, pTheme in ipairs(UniquePremiumThemes) do
+	local card = Instance.new("TextButton")
+	card.Size = UDim2.new(1, -4, 0, 48)
+	card.BackgroundColor3 = Color3.fromRGB(28, 30, 42)
+	card.BackgroundTransparency = 0.2
+	card.Text = ""
+	card.AutoButtonColor = false
+	card.LayoutOrder = idx
+	card.Parent = premiumSection
+
+	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
+	local cStroke = Instance.new("UIStroke")
+	cStroke.Color = pTheme.Accent
+	cStroke.Transparency = 0.65
+	cStroke.Thickness = 1
+	cStroke.Parent = card
+
+	local nameLbl = Instance.new("TextLabel")
+	nameLbl.Size = UDim2.new(1, -20, 0, 20)
+	nameLbl.Position = UDim2.new(0, 12, 0, 5)
+	nameLbl.BackgroundTransparency = 1
+	nameLbl.Text = pTheme.Name
+	nameLbl.Font = Enum.Font.GothamBold
+	nameLbl.TextSize = 13
+	nameLbl.TextColor3 = Color3.fromRGB(245, 245, 255)
+	nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+	nameLbl.Parent = card
+
+	local descLbl = Instance.new("TextLabel")
+	descLbl.Size = UDim2.new(1, -20, 0, 16)
+	descLbl.Position = UDim2.new(0, 12, 0, 25)
+	descLbl.BackgroundTransparency = 1
+	descLbl.Text = pTheme.Desc
+	descLbl.Font = Enum.Font.Gotham
+	descLbl.TextSize = 11
+	descLbl.TextColor3 = Color3.fromRGB(170, 175, 195)
+	descLbl.TextXAlignment = Enum.TextXAlignment.Left
+	descLbl.Parent = card
+
+	card.MouseEnter:Connect(function()
+		TweenService:Create(card, TweenInfo.new(0.15), {BackgroundTransparency = 0.02}):Play()
+		TweenService:Create(cStroke, TweenInfo.new(0.15), {Transparency = 0.2}):Play()
+	end)
+
+	card.MouseLeave:Connect(function()
+		TweenService:Create(card, TweenInfo.new(0.15), {BackgroundTransparency = 0.2}):Play()
+		TweenService:Create(cStroke, TweenInfo.new(0.15), {Transparency = 0.65}):Play()
+	end)
+
+	card.MouseButton1Click:Connect(function()
+		if premiumLocked or not verified then return end
+		stopThemeEffects()
+		pTheme.Apply()
+		flash(pTheme.Accent)
+		showFrameMessage("Equipped: " .. pTheme.Name, pTheme.Accent)
+	end)
+end
+
+-- Fixed & Polished Premium Access Modal Box
 local function showWarningPopup()
 	if gui:FindFirstChild("PremiumWarn") then return end
-	local warn = Instance.new("Frame")
-	warn.Name = "PremiumWarn"
-	warn.Size = UDim2.new(0, 250, 0, 90)
-	warn.Position = UDim2.new(0.5, -125, 0.4, -45)
-	warn.BackgroundColor3 = Color3.fromRGB(25, 20, 20)
-	warn.Parent = gui
-	Instance.new("UICorner", warn).CornerRadius = UDim.new(0, 12)
-	Instance.new("UIStroke", warn).Color = Color3.fromRGB(230, 80, 80)
+	local warnFrame = Instance.new("Frame")
+	warnFrame.Name = "PremiumWarn"
+	warnFrame.Size = UDim2.new(0, 260, 0, 88)
+	warnFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	warnFrame.Position = UDim2.new(0.5, 0, 0.22, 0)
+	warnFrame.BackgroundColor3 = Color3.fromRGB(28, 18, 20)
+	warnFrame.ZIndex = 30
+	warnFrame.Parent = gui
+	Instance.new("UICorner", warnFrame).CornerRadius = UDim.new(0, 12)
+	Instance.new("UIStroke", warnFrame).Color = Color3.fromRGB(235, 75, 75)
 
 	local txt = Instance.new("TextLabel")
-	txt.Size = UDim2.new(1, -20, 1, -20)
-	txt.Position = UDim2.new(0, 10, 0, 10)
+	txt.Size = UDim2.new(1, -20, 1, -16)
+	txt.Position = UDim2.new(0, 10, 0, 8)
 	txt.BackgroundTransparency = 1
 	txt.Font = Enum.Font.GothamBold
 	txt.TextSize = 12
-	txt.TextColor3 = Color3.fromRGB(255, 100, 100)
-	txt.Text = "⚠️ LAST ATTEMPT!\nIncorrect access key input will lock modules for 5 minutes."
+	txt.TextColor3 = Color3.fromRGB(255, 110, 110)
+	txt.Text = "⚠️ FINAL ATTEMPT!\nOne more wrong key locks Premium for 5 minutes."
 	txt.TextWrapped = true
-	txt.Parent = warn
+	txt.ZIndex = 31
+	txt.Parent = warnFrame
 
-	Debris:AddItem(warn, 4)
+	Debris:AddItem(warnFrame, 4)
 end
 
--- Premium system handler lockdown routine
+local function switchTab(tabName)
+	activeTab = tabName
+	if tabName == "Spawn" then
+		spawnSection.Visible = true
+		premiumSection.Visible = false
+		spawnTabBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		spawnTabBtn.Font = Enum.Font.GothamBold
+		premiumTabBtn.TextColor3 = Color3.fromRGB(175, 180, 195)
+		premiumTabBtn.Font = Enum.Font.GothamSemibold
+		TweenService:Create(tabHighlight, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.new(0, 2, 0, 2)
+		}):Play()
+	else
+		spawnSection.Visible = false
+		premiumSection.Visible = true
+		premiumTabBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		premiumTabBtn.Font = Enum.Font.GothamBold
+		spawnTabBtn.TextColor3 = Color3.fromRGB(175, 180, 195)
+		spawnTabBtn.Font = Enum.Font.GothamSemibold
+		TweenService:Create(tabHighlight, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.new(0.5, 2, 0, 2)
+		}):Play()
+	end
+end
+
 local function lockPremium()
 	if premiumLocked then return end
 	premiumLocked = true
 	premiumAttempts = 0
-	
-	local origText = premiumBtn.Text
-	premiumBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 45)
-	premiumBtn.Text = "Lockout Active (05:00)"
-	if premiumFrame.Visible then premiumFrame.Visible = false end
+	if activeTab == "Premium" then
+		switchTab("Spawn")
+	end
 
-	local remaining = premiumLockSeconds
-	premiumLockTimer = task.spawn(function()
+	task.spawn(function()
+		local remaining = premiumLockSeconds
 		while remaining > 0 do
 			local mins, secs = math.floor(remaining / 60), remaining % 60
-			premiumBtn.Text = string.format("Locked (%02d:%02d)", mins, secs)
+			premiumTabBtn.Text = string.format("🔒 %02d:%02d", mins, secs)
 			task.wait(1)
 			remaining -= 1
 		end
 		premiumLocked = false
-		premiumBtn.Text = origText
-		showFrameMessage("System unlocked. Ready.", Color3.fromRGB(100, 255, 100))
+		premiumTabBtn.Text = "✨ Premium"
+		showFrameMessage("Premium unlocked. Ready.", Color3.fromRGB(100, 255, 120))
 	end)
 end
 
-premiumBtn.MouseButton1Click:Connect(function()
-	if premiumLocked then return end
-	if not verified then
-		if frame:FindFirstChild("KeyPrompt") then return end
+local function openPremiumModal()
+	if frame:FindFirstChild("KeyModalOverlay") then return end
 
-		local keyPrompt = Instance.new("TextBox")
-		keyPrompt.Name = "KeyPrompt"
-		keyPrompt.Size = UDim2.new(1, -40, 0, 36)
-		keyPrompt.Position = UDim2.new(0, 20, 0, 180)
-		keyPrompt.PlaceholderText = "Enter Security Key..."
-		keyPrompt.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
-		keyPrompt.TextColor3 = Color3.fromRGB(255, 255, 255)
-		keyPrompt.Font = Enum.Font.Gotham
-		keyPrompt.TextSize = 14
-		keyPrompt.Parent = frame
-		Instance.new("UICorner", keyPrompt).CornerRadius = UDim.new(0, 8)
+	local overlay = Instance.new("Frame")
+	overlay.Name = "KeyModalOverlay"
+	overlay.Size = UDim2.new(1, 0, 1, 0)
+	overlay.BackgroundColor3 = Color3.fromRGB(8, 8, 12)
+	overlay.BackgroundTransparency = 0.25
+	overlay.ZIndex = 15
+	overlay.Parent = frame
+	Instance.new("UICorner", overlay).CornerRadius = UDim.new(0, 16)
 
-		keyPrompt.FocusLost:Connect(function(enterPressed)
-			if not enterPressed then return end
-			if keyPrompt.Text == premiumKey then
-				verified = true
-				keyPrompt:Destroy()
-				premiumFrame.Visible = true
+	local modalCard = Instance.new("Frame")
+	modalCard.Size = UDim2.new(1, -36, 0, 168)
+	modalCard.AnchorPoint = Vector2.new(0.5, 0.5)
+	modalCard.Position = UDim2.new(0.5, 0, 0.5, 0)
+	modalCard.BackgroundColor3 = Color3.fromRGB(22, 24, 34)
+	modalCard.ZIndex = 16
+	modalCard.Parent = overlay
+	Instance.new("UICorner", modalCard).CornerRadius = UDim.new(0, 12)
+
+	local mStroke = Instance.new("UIStroke")
+	mStroke.Color = Color3.fromRGB(140, 115, 255)
+	mStroke.Thickness = 1.2
+	mStroke.Parent = modalCard
+
+	local modalTitle = Instance.new("TextLabel")
+	modalTitle.Size = UDim2.new(1, -40, 0, 26)
+	modalTitle.Position = UDim2.new(0, 14, 0, 10)
+	modalTitle.BackgroundTransparency = 1
+	modalTitle.Text = "✨ Unlock Premium Themes"
+	modalTitle.Font = Enum.Font.GothamBold
+	modalTitle.TextSize = 14
+	modalTitle.TextColor3 = Color3.fromRGB(245, 245, 255)
+	modalTitle.TextXAlignment = Enum.TextXAlignment.Left
+	modalTitle.ZIndex = 17
+	modalTitle.Parent = modalCard
+
+	local cancelX = Instance.new("TextButton")
+	cancelX.Size = UDim2.new(0, 26, 0, 26)
+	cancelX.Position = UDim2.new(1, -32, 0, 8)
+	cancelX.BackgroundTransparency = 1
+	cancelX.Text = "×"
+	cancelX.Font = Enum.Font.GothamBold
+	cancelX.TextSize = 20
+	cancelX.TextColor3 = Color3.fromRGB(180, 185, 200)
+	cancelX.ZIndex = 17
+	cancelX.Parent = modalCard
+
+	local subText = Instance.new("TextLabel")
+	subText.Size = UDim2.new(1, -28, 0, 20)
+	subText.Position = UDim2.new(0, 14, 0, 36)
+	subText.BackgroundTransparency = 1
+	subText.Text = "Enter access key to unlock 8 animated shaders."
+	subText.Font = Enum.Font.Gotham
+	subText.TextSize = 11
+	subText.TextColor3 = Color3.fromRGB(165, 170, 190)
+	subText.TextXAlignment = Enum.TextXAlignment.Left
+	subText.ZIndex = 17
+	subText.Parent = modalCard
+
+	local keyBox = Instance.new("TextBox")
+	keyBox.Size = UDim2.new(1, -28, 0, 38)
+	keyBox.Position = UDim2.new(0, 14, 0, 64)
+	keyBox.BackgroundColor3 = Color3.fromRGB(14, 15, 22)
+	keyBox.PlaceholderText = "Enter Security Key..."
+	keyBox.Text = ""
+	keyBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+	keyBox.PlaceholderColor3 = Color3.fromRGB(130, 135, 155)
+	keyBox.Font = Enum.Font.GothamSemibold
+	keyBox.TextSize = 13
+	keyBox.ClearTextOnFocus = false
+	keyBox.ZIndex = 17
+	keyBox.Parent = modalCard
+	Instance.new("UICorner", keyBox).CornerRadius = UDim.new(0, 8)
+	local kStroke = Instance.new("UIStroke")
+	kStroke.Color = Color3.fromRGB(80, 85, 110)
+	kStroke.Parent = keyBox
+
+	local submitBtn = Instance.new("TextButton")
+	submitBtn.Size = UDim2.new(1, -28, 0, 36)
+	submitBtn.Position = UDim2.new(0, 14, 0, 114)
+	submitBtn.BackgroundColor3 = Color3.fromRGB(115, 85, 245)
+	submitBtn.Text = "Unlock Access"
+	submitBtn.Font = Enum.Font.GothamBold
+	submitBtn.TextSize = 13
+	submitBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	submitBtn.ZIndex = 17
+	submitBtn.Parent = modalCard
+	Instance.new("UICorner", submitBtn).CornerRadius = UDim.new(0, 8)
+
+	local function verifyAttempt()
+		if not overlay.Parent then return end
+		if keyBox.Text == premiumKey then
+			verified = true
+			premiumAttempts = 0
+			overlay:Destroy()
+			switchTab("Premium")
+			flash(Color3.fromRGB(140, 115, 255))
+			showFrameMessage("Premium unlocked!", Color3.fromRGB(170, 140, 255))
+		else
+			premiumAttempts += 1
+			keyBox.Text = ""
+			kStroke.Color = Color3.fromRGB(240, 75, 75)
+			if premiumAttempts == 1 then
+				subText.Text = "Invalid key! (Attempt 1 of 3)"
+				subText.TextColor3 = Color3.fromRGB(255, 120, 120)
+			elseif premiumAttempts == 2 then
+				subText.Text = "Last try! (Attempt 2 of 3)"
+				subText.TextColor3 = Color3.fromRGB(255, 95, 95)
+				showWarningPopup()
 			else
-				premiumAttempts += 1
-				if premiumAttempts == 1 then
-					keyPrompt.Text = ""
-					keyPrompt.PlaceholderText = "Invalid - Verification Failed"
-				elseif premiumAttempts == 2 then
-					keyPrompt.Text = ""
-					showWarningPopup()
-					keyPrompt:Destroy()
-				elseif premiumAttempts >= 3 then
-					keyPrompt:Destroy()
-					lockPremium()
-				end
+				overlay:Destroy()
+				lockPremium()
 			end
-		end)
-	else
-		premiumFrame.Visible = not premiumFrame.Visible
+		end
 	end
+
+	cancelX.MouseButton1Click:Connect(function()
+		overlay:Destroy()
+	end)
+
+	submitBtn.MouseButton1Click:Connect(verifyAttempt)
+
+	keyBox.FocusLost:Connect(function(enterPressed)
+		if enterPressed then
+			verifyAttempt()
+		end
+	end)
+
+	keyBox:CaptureFocus()
+end
+
+-- Tab Button Click Handlers
+spawnTabBtn.MouseButton1Click:Connect(function()
+	switchTab("Spawn")
 end)
 
--- Main Render Tracking Animations Loops
-RunService.RenderStepped:Connect(function(delta)
-	if rainbowActive then
-		local t = tick() * 1.2
-		frame.BackgroundColor3 = Color3.fromHSV((t * 0.1) % 1, 0.5, 0.15)
-	elseif etherealActive then
-		etherealTicker += (delta or 0.016)
-		frame.BackgroundColor3 = Color3.fromHSV((etherealTicker * 0.05) % 1, 0.45, 0.12)
+premiumTabBtn.MouseButton1Click:Connect(function()
+	if premiumLocked then
+		showFrameMessage("Premium is currently locked.", Color3.fromRGB(255, 110, 110))
+		return
+	end
+	if not verified then
+		openPremiumModal()
+	else
+		switchTab("Premium")
 	end
 end)
 
 -- Safely Wrapped Dynamic Respawn Auto-Teleport Mechanics Engine
-local function setupCharacter(char)
+local function setupCharacter(char, isInitialLoad)
 	local hrp = char:WaitForChild("HumanoidRootPart", 5)
 	local hum = char:WaitForChild("Humanoid", 5)
 	if not (hrp and hum) then return end
-	
-	task.wait(0.4) -- Grace delay timeframe
-	if activeSpawn and hrp then
-		if activeTween then activeTween:Cancel() end
-		
-		activeTween = TweenService:Create(hrp, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {CFrame = activeSpawn})
-		
+
+	if activeSpawn then
+		task.wait(0.4)
+		if not (activeSpawn and hrp.Parent and hum.Parent) then return end
+
+		if activeTween then
+			activeTween:Cancel()
+			activeTween = nil
+		end
+
+		activeTween = TweenService:Create(
+			hrp,
+			TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{CFrame = activeSpawn}
+		)
+
 		local motionHook
 		motionHook = RunService.RenderStepped:Connect(function()
-			if (hum and hum.MoveDirection.Magnitude > 0) or (not activeSpawn) then
-				if activeTween then activeTween:Cancel() activeTween = nil end
-				motionHook:Disconnect()
+			if (hum.MoveDirection.Magnitude > 0) or (not activeSpawn) or (not hrp.Parent) then
+				if activeTween then
+					activeTween:Cancel()
+					activeTween = nil
+				end
+				if motionHook then
+					motionHook:Disconnect()
+					motionHook = nil
+				end
 			end
 		end)
-		
+
 		activeTween.Completed:Connect(function()
-			if motionHook then motionHook:Disconnect() end
+			if motionHook then
+				motionHook:Disconnect()
+				motionHook = nil
+			end
 			activeTween = nil
 		end)
-		
+
 		activeTween:Play()
 	end
 
-	-- Auto collapse window display on character initialization reset
-	if frame.Visible then
-		frame.Visible = false
-		openBtn.Visible = true
+	-- Collapse window on respawn, but keep it open on initial launch
+	if not isInitialLoad and frame.Visible then
+		closeWindow()
 	end
 end
 
-player.CharacterAdded:Connect(setupCharacter)
-if player.Character then task.spawn(setupCharacter, player.Character) end
+player.CharacterAdded:Connect(function(char)
+	setupCharacter(char, false)
+end)
 
-print("✅ Avery's Revamped Auto Spawn Suite Loaded Successfully.")
+if player.Character then
+	task.spawn(setupCharacter, player.Character, true)
+end
+
+print("✅ Avery's Modernized Auto Spawn Suite v3.0 Loaded Successfully.")
