@@ -1,4 +1,4 @@
--- Modernized, Responsive, Seasonal & Tabbed Auto-Spawn Suite (v5.0)
+
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -8,7 +8,7 @@ local Debris = game:GetService("Debris")
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 
--- Authorized Owner User IDs
+
 local AUTHORIZED_USER_IDS = {
 	[1497286101] = true,
 }
@@ -44,7 +44,7 @@ print("[DEBUG] Platform: " .. platform)
 print("[NOTICE] Session Hash: " .. sessionHash)
 print("[SYSTEM] Integrity check passed")
 
--- State Variables
+
 local spawn1, spawn2 = nil, nil
 local activeSpawn = nil
 local activeTween = nil
@@ -58,17 +58,17 @@ local premiumLockSeconds = 300
 local spawnLoggedIn = false
 local verified = false
 local isAnimatingWindow = false
-local activeTab = "Spawn" -- "Spawn", "Seasons", or "Premium"
+local activeTab = "Spawn" 
 local autoSeasonEnabled = true
 
--- Core Screen GUI
+
 local gui = Instance.new("ScreenGui")
 gui.Name = "AverySpawnSuite"
 gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = player:WaitForChild("PlayerGui")
 
--- Responsive Auto-Scaler (Adapts to Phone, Tablet, 1080p, 4K)
+
 local uiScale = Instance.new("UIScale")
 uiScale.Parent = gui
 
@@ -84,7 +84,7 @@ if camera then
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateResponsiveScale)
 end
 
--- Modern Glassmorphic Main Frame
+
 local BASE_WIDTH, BASE_HEIGHT = 336, 445
 
 local frame = Instance.new("Frame")
@@ -110,12 +110,12 @@ frameStroke.Transparency = 0.85
 frameStroke.Thickness = 1.2
 frameStroke.Parent = frame
 
--- Dynamic Background Gradient (Used by Animated, Seasonal & Special Themes)
+
 local frameGradient = Instance.new("UIGradient")
 frameGradient.Enabled = false
 frameGradient.Parent = frame
 
--- Header: Title & Close Button
+
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -50, 0, 36)
 title.Position = UDim2.new(0, 16, 0, 4)
@@ -137,7 +137,7 @@ closeBtn.Font = Enum.Font.GothamMedium
 closeBtn.TextSize = 22
 closeBtn.Parent = frame
 
--- Persistent Active Spawn Status Pill
+
 local statusPill = Instance.new("Frame")
 statusPill.Size = UDim2.new(1, -32, 0, 25)
 statusPill.Position = UDim2.new(0, 16, 0, 40)
@@ -157,7 +157,7 @@ indicator.TextSize = 12
 indicator.TextXAlignment = Enum.TextXAlignment.Left
 indicator.Parent = statusPill
 
--- 3-Tab Segmented Navigation Bar (Spawn | Seasons | Premium)
+
 local tabBar = Instance.new("Frame")
 tabBar.Size = UDim2.new(1, -32, 0, 32)
 tabBar.Position = UDim2.new(0, 16, 0, 72)
@@ -192,7 +192,7 @@ local spawnTabBtn = makeTabButton("Spawn", 1)
 local seasonTabBtn = makeTabButton("Seasons", 2)
 local premiumTabBtn = makeTabButton("✨ Premium", 3)
 
--- Visual Notification Flash
+
 local function flash(color)
 	local flashObj = Instance.new("UIStroke")
 	flashObj.Thickness = 2
@@ -219,7 +219,7 @@ local function updateIndicator()
 	end
 end
 
--- Frame Feedback Messaging Utility
+
 local function showFrameMessage(message, color)
 	local existing = frame:FindFirstChild("TempMsg")
 	if existing then
@@ -240,7 +240,7 @@ local function showFrameMessage(message, color)
 	Debris:AddItem(msg, 3)
 end
 
--- Scrollable Section Helper
+
 local function createSectionScroll(name, visible)
 	local scroller = Instance.new("ScrollingFrame")
 	scroller.Name = name
@@ -274,7 +274,7 @@ local spawnSection = createSectionScroll("SpawnSection", true)
 local seasonSection = createSectionScroll("SeasonSection", false)
 local premiumSection = createSectionScroll("PremiumSection", false)
 
--- Universal Modern Button Constructor
+
 local function createButton(text, order, parent, isSecondary)
 	local btn = Instance.new("TextButton")
 	btn.Size = UDim2.new(1, -6, 0, 35)
@@ -311,7 +311,7 @@ local function createButton(text, order, parent, isSecondary)
 	return btn
 end
 
--- Populate Spawn Section
+
 local set1 = createButton("Set Spawn Point 1", 1, spawnSection, false)
 local use1 = createButton("Toggle Auto Spawn 1", 2, spawnSection, true)
 local tp1 = createButton("Teleport to Spawn 1", 3, spawnSection, true)
@@ -321,7 +321,7 @@ local tp2 = createButton("Teleport to Spawn 2", 6, spawnSection, true)
 local clearBtn = createButton("Clear Active Targets", 7, spawnSection, false)
 local themeBtn = createButton("Cycle Default Themes (16)", 8, spawnSection, false)
 
--- Draggable Reopen Floating Button
+
 local openBtn = Instance.new("TextButton")
 openBtn.Name = "ReopenButton"
 openBtn.Size = UDim2.new(0, 52, 0, 52)
@@ -343,7 +343,7 @@ openStroke.Transparency = 0.75
 openStroke.Thickness = 1.2
 openStroke.Parent = openBtn
 
--- Smooth Window Open/Close Animations
+
 local function openWindow()
 	if isAnimatingWindow or frame.Visible then return end
 	isAnimatingWindow = true
@@ -397,7 +397,7 @@ end
 
 closeBtn.MouseButton1Click:Connect(closeWindow)
 
--- Scale-Aware Draggable System (Supports Main Frame & Reopen Button)
+
 local activeDragTarget = nil
 local dragInput = nil
 local dragStart = nil
@@ -454,7 +454,7 @@ end)
 registerDraggable(frame, nil)
 registerDraggable(openBtn, openWindow)
 
--- Login Prompt Gate (Auto-Detects User ID, Asks for Roblox Username)
+
 local openSpawnLoginModal
 
 local function ensureLoggedIn()
@@ -612,13 +612,13 @@ end
 
 updateIndicator()
 
--- Helper to Get HumanoidRootPart
+
 local function getHRP()
 	local char = player.Character
 	return char and char:FindFirstChild("HumanoidRootPart")
 end
 
--- Core Spawn Functional Bindings (Protected by Username Login Gate)
+
 set1.MouseButton1Click:Connect(function()
 	if not ensureLoggedIn() then return end
 	local hrp = getHRP()
@@ -709,7 +709,7 @@ clearBtn.MouseButton1Click:Connect(function()
 	showFrameMessage("Active target cleared.", Color3.fromRGB(240, 110, 110))
 end)
 
--- Dynamic Theme & Shader Engine
+
 local function stopThemeEffects()
 	if themeConnection then
 		themeConnection:Disconnect()
@@ -722,7 +722,7 @@ local function stopThemeEffects()
 	frameStroke.Transparency = 0.85
 end
 
--- 16 Default Themes
+
 local DefaultThemes = {
 	{Name = "Midnight",       BG = Color3.fromRGB(15, 15, 22),    Text = Color3.fromRGB(245, 245, 250), Stroke = Color3.fromRGB(255, 255, 255)},
 	{Name = "Daylight",       BG = Color3.fromRGB(238, 240, 248), Text = Color3.fromRGB(22, 24, 34),    Stroke = Color3.fromRGB(40, 45, 60)},
@@ -768,7 +768,7 @@ themeBtn.MouseButton1Click:Connect(function()
 	showFrameMessage("Theme: " .. chosen.Name, chosen.Stroke or Color3.fromRGB(200, 220, 255))
 end)
 
--- Automatic Season Detection by Date (Spring, Summer, Autumn, Winter)
+
 local function detectCurrentSeason()
 	local now = os.date("*t")
 	local m, d = now.month, now.day
@@ -881,7 +881,7 @@ local function applySeason(seasonKey, notify)
 	end
 end
 
--- Populate Seasons Tab
+
 local autoSeasonBtn = createButton("Auto Season By Date: ON", 1, seasonSection, false)
 local seasonInfoLbl = Instance.new("TextLabel")
 seasonInfoLbl.Size = UDim2.new(1, -6, 0, 22)
@@ -924,9 +924,9 @@ for idx, sKey in ipairs(seasonOrder) do
 	end)
 end
 
--- Super Unique Premium Themes (Owner Exclusive, Legend, Rare & Christmas Packs)
+
 local UniquePremiumThemes = {
-	-- OWNER EXCLUSIVE (USER ID 1497286101)
+	
 	{
 		Name = "👑 Avery Quad-Core [OWNER EXCLUSIVE]",
 		Desc = "Light Blue • Cyan • Red • Yellow (ID 1497286101 Only)",
@@ -1003,7 +1003,7 @@ local UniquePremiumThemes = {
 		end
 	},
 
-	-- CHRISTMAS PACKS
+	
 	{
 		Name = "🎄 Festive Candy Cane [CHRISTMAS PACK]",
 		Desc = "Peppermint crimson, snow white & pine glow",
@@ -1068,7 +1068,7 @@ local UniquePremiumThemes = {
 		end
 	},
 
-	-- LEGEND THEMES
+	
 	{
 		Name = "🌌 Singularity [LEGEND]",
 		Desc = "Rotating black-hole event horizon",
@@ -1310,7 +1310,7 @@ local UniquePremiumThemes = {
 	}
 }
 
--- Populate Separate Premium Section
+
 local premiumHeaderNote = Instance.new("TextLabel")
 premiumHeaderNote.Size = UDim2.new(1, -6, 0, 20)
 premiumHeaderNote.BackgroundTransparency = 1
@@ -1389,7 +1389,7 @@ for idx, pTheme in ipairs(UniquePremiumThemes) do
 	end)
 end
 
--- Fixed & Polished Premium Access Modal Box
+
 local function showWarningPopup()
 	if gui:FindFirstChild("PremiumWarn") then return end
 	local warnFrame = Instance.new("Frame")
@@ -1596,7 +1596,7 @@ local function openPremiumModal()
 	keyBox:CaptureFocus()
 end
 
--- Tab Button Click Handlers
+
 spawnTabBtn.MouseButton1Click:Connect(function()
 	switchTab("Spawn")
 	if not spawnLoggedIn then
@@ -1620,7 +1620,7 @@ premiumTabBtn.MouseButton1Click:Connect(function()
 	end
 end)
 
--- Safely Wrapped Dynamic Respawn Auto-Teleport Mechanics Engine
+
 local function setupCharacter(char, isInitialLoad)
 	local hrp = char:WaitForChild("HumanoidRootPart", 5)
 	local hum = char:WaitForChild("Humanoid", 5)
@@ -1666,7 +1666,7 @@ local function setupCharacter(char, isInitialLoad)
 		activeTween:Play()
 	end
 
-	-- Collapse window on respawn, but keep it open on initial launch
+	
 	if not isInitialLoad and frame.Visible then
 		closeWindow()
 	end
@@ -1680,7 +1680,7 @@ if player.Character then
 	task.spawn(setupCharacter, player.Character, true)
 end
 
--- Apply Automatic Season on Startup & Keep Season Synced if Date Changes
+
 task.defer(function()
 	local currentSeason = detectCurrentSeason()
 	refreshSeasonStatusText()
