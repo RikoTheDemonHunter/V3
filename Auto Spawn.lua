@@ -1,4 +1,4 @@
--- Modernized, Responsive & Tabbed Auto-Spawn Suite (v4.0)
+-- Modernized, Responsive & Tabbed Auto-Spawn Suite (v4.1 - Username Login Gate)
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -10,7 +10,7 @@ local camera = workspace.CurrentCamera
 
 -- Replace 0 with your actual Roblox UserId (add more comma-separated IDs if needed)
 local AUTHORIZED_USER_IDS = {
-	[1497286101] = true,
+	[0] = true,
 }
 
 local function isAuthorizedOwner()
@@ -55,6 +55,7 @@ local premiumAttempts = 0
 local premiumLocked = false
 local premiumLockSeconds = 300
 
+local spawnLoggedIn = false
 local verified = false
 local isAnimatingWindow = false
 local activeTab = "Spawn" -- "Spawn" or "Premium"
@@ -205,7 +206,10 @@ local function flash(color)
 end
 
 local function updateIndicator()
-	if activeSpawn and activeSpawn == spawn1 then
+	if not spawnLoggedIn then
+		indicator.Text = "🔒 Login Required (ID: " .. tostring(player.UserId) .. ")"
+		indicator.TextColor3 = Color3.fromRGB(255, 200, 80)
+	elseif activeSpawn and activeSpawn == spawn1 then
 		indicator.Text = "● Active Target: Spawn 1"
 		indicator.TextColor3 = Color3.fromRGB(0, 220, 255)
 	elseif activeSpawn and activeSpawn == spawn2 then
@@ -238,7 +242,7 @@ local function showFrameMessage(message, color)
 	Debris:AddItem(msg, 3)
 end
 
--- Scrollable Section Helper (AutomaticCanvasSize fixes scroll lock reliably)
+-- Scrollable Section Helper
 local function createSectionScroll(name, visible)
 	local scroller = Instance.new("ScrollingFrame")
 	scroller.Name = name
@@ -448,14 +452,173 @@ end)
 registerDraggable(frame, nil)
 registerDraggable(openBtn, openWindow)
 
+-- Login Prompt Gate (Auto-Detects User ID, Asks for Roblox Username)
+local openSpawnLoginModal
+
+local function ensureLoggedIn()
+	if spawnLoggedIn then
+		return true
+	end
+	flash(Color3.fromRGB(255, 200, 80))
+	showFrameMessage("Login with your Roblox username first.", Color3.fromRGB(255, 200, 80))
+	if openSpawnLoginModal then
+		openSpawnLoginModal()
+	end
+	return false
+end
+
+openSpawnLoginModal = function()
+	if spawnLoggedIn or frame:FindFirstChild("SpawnLoginOverlay") then return end
+
+	local overlay = Instance.new("Frame")
+	overlay.Name = "SpawnLoginOverlay"
+	overlay.Size = UDim2.new(1, 0, 1, 0)
+	overlay.BackgroundColor3 = Color3.fromRGB(8, 9, 14)
+	overlay.BackgroundTransparency = 0.22
+	overlay.ZIndex = 14
+	overlay.Parent = frame
+	Instance.new("UICorner", overlay).CornerRadius = UDim.new(0, 16)
+
+	local card = Instance.new("Frame")
+	card.Size = UDim2.new(1, -34, 0, 192)
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.new(0.5, 0, 0.52, 0)
+	card.BackgroundColor3 = Color3.fromRGB(22, 24, 35)
+	card.ZIndex = 15
+	card.Parent = overlay
+	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 12)
+
+	local cStroke = Instance.new("UIStroke")
+	cStroke.Color = Color3.fromRGB(0, 210, 255)
+	cStroke.Thickness = 1.2
+	cStroke.Parent = card
+
+	local hdr = Instance.new("TextLabel")
+	hdr.Size = UDim2.new(1, -40, 0, 24)
+	hdr.Position = UDim2.new(0, 14, 0, 10)
+	hdr.BackgroundTransparency = 1
+	hdr.Text = "🔑 Spawn Login Verification"
+	hdr.Font = Enum.Font.GothamBold
+	hdr.TextSize = 14
+	hdr.TextColor3 = Color3.fromRGB(245, 245, 255)
+	hdr.TextXAlignment = Enum.TextXAlignment.Left
+	hdr.ZIndex = 16
+	hdr.Parent = card
+
+	local closeModalBtn = Instance.new("TextButton")
+	closeModalBtn.Size = UDim2.new(0, 26, 0, 26)
+	closeModalBtn.Position = UDim2.new(1, -32, 0, 8)
+	closeModalBtn.BackgroundTransparency = 1
+	closeModalBtn.Text = "×"
+	closeModalBtn.Font = Enum.Font.GothamBold
+	closeModalBtn.TextSize = 20
+	closeModalBtn.TextColor3 = Color3.fromRGB(180, 185, 200)
+	closeModalBtn.ZIndex = 16
+	closeModalBtn.Parent = card
+
+	local idInfo = Instance.new("TextLabel")
+	idInfo.Size = UDim2.new(1, -28, 0, 20)
+	idInfo.Position = UDim2.new(0, 14, 0, 36)
+	idInfo.BackgroundTransparency = 1
+	idInfo.Text = "Auto-Detected User ID: " .. tostring(player.UserId)
+	idInfo.Font = Enum.Font.GothamSemibold
+	idInfo.TextSize = 12
+	idInfo.TextColor3 = Color3.fromRGB(120, 225, 255)
+	idInfo.TextXAlignment = Enum.TextXAlignment.Left
+	idInfo.ZIndex = 16
+	idInfo.Parent = card
+
+	local feedbackLbl = Instance.new("TextLabel")
+	feedbackLbl.Size = UDim2.new(1, -28, 0, 18)
+	feedbackLbl.Position = UDim2.new(0, 14, 0, 56)
+	feedbackLbl.BackgroundTransparency = 1
+	feedbackLbl.Text = "Enter your exact Roblox username to unlock spawns."
+	feedbackLbl.Font = Enum.Font.Gotham
+	feedbackLbl.TextSize = 11
+	feedbackLbl.TextColor3 = Color3.fromRGB(175, 180, 200)
+	feedbackLbl.TextXAlignment = Enum.TextXAlignment.Left
+	feedbackLbl.ZIndex = 16
+	feedbackLbl.Parent = card
+
+	local userBox = Instance.new("TextBox")
+	userBox.Size = UDim2.new(1, -28, 0, 38)
+	userBox.Position = UDim2.new(0, 14, 0, 80)
+	userBox.BackgroundColor3 = Color3.fromRGB(14, 15, 22)
+	userBox.PlaceholderText = "Type your Roblox username..."
+	userBox.Text = player.Name
+	userBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+	userBox.PlaceholderColor3 = Color3.fromRGB(130, 135, 155)
+	userBox.Font = Enum.Font.GothamSemibold
+	userBox.TextSize = 13
+	userBox.ClearTextOnFocus = false
+	userBox.ZIndex = 16
+	userBox.Parent = card
+	Instance.new("UICorner", userBox).CornerRadius = UDim.new(0, 8)
+	local uStroke = Instance.new("UIStroke")
+	uStroke.Color = Color3.fromRGB(85, 95, 125)
+	uStroke.Parent = userBox
+
+	local confirmBtn = Instance.new("TextButton")
+	confirmBtn.Size = UDim2.new(1, -28, 0, 36)
+	confirmBtn.Position = UDim2.new(0, 14, 0, 132)
+	confirmBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 235)
+	confirmBtn.Text = "Login & Unlock Spawns"
+	confirmBtn.Font = Enum.Font.GothamBold
+	confirmBtn.TextSize = 13
+	confirmBtn.TextColor3 = Color3.fromRGB(10, 14, 22)
+	confirmBtn.ZIndex = 16
+	confirmBtn.Parent = card
+	Instance.new("UICorner", confirmBtn).CornerRadius = UDim.new(0, 8)
+
+	local function submitLogin()
+		if not overlay.Parent then return end
+		local typed = userBox.Text:match("^%s*(.-)%s*$")
+		if typed == "" then
+			feedbackLbl.Text = "Please enter your Roblox username."
+			feedbackLbl.TextColor3 = Color3.fromRGB(255, 195, 70)
+			uStroke.Color = Color3.fromRGB(255, 195, 70)
+			return
+		end
+
+		if typed:lower() == player.Name:lower() then
+			spawnLoggedIn = true
+			updateIndicator()
+			overlay:Destroy()
+			flash(Color3.fromRGB(0, 235, 175))
+			showFrameMessage("Logged in as " .. player.Name .. "!", Color3.fromRGB(110, 255, 195))
+		else
+			feedbackLbl.Text = "Username doesn't match ID " .. tostring(player.UserId) .. "."
+			feedbackLbl.TextColor3 = Color3.fromRGB(255, 100, 100)
+			uStroke.Color = Color3.fromRGB(240, 75, 75)
+		end
+	end
+
+	closeModalBtn.MouseButton1Click:Connect(function()
+		overlay:Destroy()
+	end)
+
+	confirmBtn.MouseButton1Click:Connect(submitLogin)
+
+	userBox.FocusLost:Connect(function(enterPressed)
+		if enterPressed then
+			submitLogin()
+		end
+	end)
+
+	userBox:CaptureFocus()
+end
+
+updateIndicator()
+
 -- Helper to Get HumanoidRootPart
 local function getHRP()
 	local char = player.Character
 	return char and char:FindFirstChild("HumanoidRootPart")
 end
 
--- Core Spawn Functional Bindings
+-- Core Spawn Functional Bindings (Protected by Username Login Gate)
 set1.MouseButton1Click:Connect(function()
+	if not ensureLoggedIn() then return end
 	local hrp = getHRP()
 	if hrp then
 		spawn1 = hrp.CFrame
@@ -466,6 +629,7 @@ set1.MouseButton1Click:Connect(function()
 end)
 
 set2.MouseButton1Click:Connect(function()
+	if not ensureLoggedIn() then return end
 	local hrp = getHRP()
 	if hrp then
 		spawn2 = hrp.CFrame
@@ -476,6 +640,7 @@ set2.MouseButton1Click:Connect(function()
 end)
 
 use1.MouseButton1Click:Connect(function()
+	if not ensureLoggedIn() then return end
 	if not spawn1 then
 		showFrameMessage("Set Spawn 1 first.", Color3.fromRGB(255, 185, 60))
 		return
@@ -492,6 +657,7 @@ use1.MouseButton1Click:Connect(function()
 end)
 
 use2.MouseButton1Click:Connect(function()
+	if not ensureLoggedIn() then return end
 	if not spawn2 then
 		showFrameMessage("Set Spawn 2 first.", Color3.fromRGB(255, 185, 60))
 		return
@@ -508,6 +674,7 @@ use2.MouseButton1Click:Connect(function()
 end)
 
 tp1.MouseButton1Click:Connect(function()
+	if not ensureLoggedIn() then return end
 	local hrp = getHRP()
 	if spawn1 and hrp then
 		hrp.CFrame = spawn1
@@ -518,6 +685,7 @@ tp1.MouseButton1Click:Connect(function()
 end)
 
 tp2.MouseButton1Click:Connect(function()
+	if not ensureLoggedIn() then return end
 	local hrp = getHRP()
 	if spawn2 and hrp then
 		hrp.CFrame = spawn2
@@ -528,6 +696,7 @@ tp2.MouseButton1Click:Connect(function()
 end)
 
 clearBtn.MouseButton1Click:Connect(function()
+	if not ensureLoggedIn() then return end
 	activeSpawn = nil
 	if activeTween then
 		activeTween:Cancel()
@@ -929,7 +1098,6 @@ for idx, pTheme in ipairs(UniquePremiumThemes) do
 	card.MouseButton1Click:Connect(function()
 		if premiumLocked or not verified then return end
 
-		-- Strictly checks Roblox UserId for the exclusive theme
 		if pTheme.RequiresOwnerId and not isAuthorizedOwner() then
 			flash(Color3.fromRGB(255, 65, 65))
 			showFrameMessage("Denied: Restricted to authorized UserId only.", Color3.fromRGB(255, 95, 95))
@@ -1155,6 +1323,9 @@ end
 -- Tab Button Click Handlers
 spawnTabBtn.MouseButton1Click:Connect(function()
 	switchTab("Spawn")
+	if not spawnLoggedIn then
+		openSpawnLoginModal()
+	end
 end)
 
 premiumTabBtn.MouseButton1Click:Connect(function()
@@ -1175,9 +1346,9 @@ local function setupCharacter(char, isInitialLoad)
 	local hum = char:WaitForChild("Humanoid", 5)
 	if not (hrp and hum) then return end
 
-	if activeSpawn then
+	if spawnLoggedIn and activeSpawn then
 		task.wait(0.4)
-		if not (activeSpawn and hrp.Parent and hum.Parent) then return end
+		if not (spawnLoggedIn and activeSpawn and hrp.Parent and hum.Parent) then return end
 
 		if activeTween then
 			activeTween:Cancel()
@@ -1229,4 +1400,11 @@ if player.Character then
 	task.spawn(setupCharacter, player.Character, true)
 end
 
-print("✅ Avery's Modernized Auto Spawn Suite v4.0 Loaded Successfully.")
+-- Show login prompt on initial open so spawn actions require login first
+task.defer(function()
+	if frame.Visible and not spawnLoggedIn then
+		openSpawnLoginModal()
+	end
+end)
+
+print("✅ Avery's Modernized Auto Spawn Suite v4.1 Loaded Successfully.")
