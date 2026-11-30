@@ -1,4 +1,4 @@
--- Modernized, Responsive & Tabbed Auto-Spawn Suite (v3.0)
+-- Modernized, Responsive & Tabbed Auto-Spawn Suite (v4.0)
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -7,6 +7,15 @@ local Debris = game:GetService("Debris")
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
+
+-- Replace 0 with your actual Roblox UserId (add more comma-separated IDs if needed)
+local AUTHORIZED_USER_IDS = {
+	[0] = true,
+}
+
+local function isAuthorizedOwner()
+	return AUTHORIZED_USER_IDS[player.UserId] == true
+end
 
 local types = {"[INFO]", "[SYSTEM]", "[WARNING]", "[DEBUG]", "[NOTICE]", "[ALERT]"}
 local function randomType()
@@ -64,7 +73,6 @@ uiScale.Parent = gui
 local function updateResponsiveScale()
 	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
 	local minAxis = math.min(vp.X, vp.Y)
-	-- Base design assumes ~720p height; clamps cleanly for tiny phones and 4K screens
 	local computed = math.clamp(minAxis / 680, 0.72, 1.35)
 	uiScale.Scale = computed
 end
@@ -75,7 +83,7 @@ if camera then
 end
 
 -- Modern Glassmorphic Main Frame
-local BASE_WIDTH, BASE_HEIGHT = 320, 420
+local BASE_WIDTH, BASE_HEIGHT = 324, 425
 
 local frame = Instance.new("Frame")
 frame.Name = "MainFrame"
@@ -100,7 +108,7 @@ frameStroke.Transparency = 0.85
 frameStroke.Thickness = 1.2
 frameStroke.Parent = frame
 
--- Dynamic Background Gradient (Used by Unique Premium Themes)
+-- Dynamic Background Gradient (Used by Animated & Special Themes)
 local frameGradient = Instance.new("UIGradient")
 frameGradient.Enabled = false
 frameGradient.Parent = frame
@@ -127,7 +135,7 @@ closeBtn.Font = Enum.Font.GothamMedium
 closeBtn.TextSize = 22
 closeBtn.Parent = frame
 
--- Persistent Active Spawn Status Pill (Stays visible across tabs)
+-- Persistent Active Spawn Status Pill
 local statusPill = Instance.new("Frame")
 statusPill.Size = UDim2.new(1, -32, 0, 26)
 statusPill.Position = UDim2.new(0, 16, 0, 42)
@@ -147,7 +155,7 @@ indicator.TextSize = 12
 indicator.TextXAlignment = Enum.TextXAlignment.Left
 indicator.Parent = statusPill
 
--- Segmented Navigation Bar (Separates Spawn Controls & Premium Themes)
+-- Segmented Navigation Bar
 local tabBar = Instance.new("Frame")
 tabBar.Size = UDim2.new(1, -32, 0, 32)
 tabBar.Position = UDim2.new(0, 16, 0, 76)
@@ -225,21 +233,27 @@ local function showFrameMessage(message, color)
 	msg.TextSize = 12
 	msg.TextColor3 = color or Color3.fromRGB(255, 255, 255)
 	msg.TextTruncate = Enum.TextTruncate.AtEnd
+	msg.ZIndex = 8
 	msg.Parent = frame
 	Debris:AddItem(msg, 3)
 end
 
--- Helper to Create Scrolling Section Containers
+-- Scrollable Section Helper (AutomaticCanvasSize fixes scroll lock reliably)
 local function createSectionScroll(name, visible)
 	local scroller = Instance.new("ScrollingFrame")
 	scroller.Name = name
 	scroller.Size = UDim2.new(1, -24, 1, -148)
 	scroller.Position = UDim2.new(0, 12, 0, 116)
 	scroller.BackgroundTransparency = 1
-	scroller.ScrollBarThickness = 2
-	scroller.ScrollBarImageColor3 = Color3.fromRGB(120, 125, 140)
+	scroller.BorderSizePixel = 0
+	scroller.ScrollingEnabled = true
+	scroller.ScrollBarThickness = 4
+	scroller.ScrollBarImageColor3 = Color3.fromRGB(145, 150, 175)
 	scroller.CanvasSize = UDim2.new(0, 0, 0, 0)
+	scroller.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroller.ElasticBehavior = Enum.ElasticBehavior.WhenScrollable
 	scroller.Visible = visible
+	scroller.Active = true
 	scroller.Parent = frame
 
 	local layout = Instance.new("UIListLayout")
@@ -247,9 +261,9 @@ local function createSectionScroll(name, visible)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroller
 
-	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		scroller.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 10)
-	end)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingBottom = UDim.new(0, 14)
+	pad.Parent = scroller
 
 	return scroller
 end
@@ -260,7 +274,7 @@ local premiumSection = createSectionScroll("PremiumSection", false)
 -- Universal Modern Button Constructor
 local function createButton(text, order, parent, isSecondary)
 	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(1, -4, 0, 36)
+	btn.Size = UDim2.new(1, -6, 0, 36)
 	btn.BackgroundColor3 = isSecondary and Color3.fromRGB(30, 32, 44) or Color3.fromRGB(44, 46, 62)
 	btn.BackgroundTransparency = 0.25
 	btn.Text = text
@@ -269,17 +283,13 @@ local function createButton(text, order, parent, isSecondary)
 	btn.TextSize = 13
 	btn.LayoutOrder = order
 	btn.AutoButtonColor = false
+	btn.Parent = parent
 
-	local btnCorner = Instance.new("UICorner")
-	btnCorner.CornerRadius = UDim.new(0, 9)
-	btnCorner.Parent = btn
-
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 9)
 	local btnStroke = Instance.new("UIStroke")
 	btnStroke.Color = Color3.fromRGB(255, 255, 255)
 	btnStroke.Transparency = 0.92
 	btnStroke.Parent = btn
-
-	btn.Parent = parent
 
 	btn.MouseEnter:Connect(function()
 		TweenService:Create(btn, TweenInfo.new(0.15), {
@@ -308,15 +318,16 @@ local tp2 = createButton("Teleport to Spawn 2", 6, spawnSection, true)
 local clearBtn = createButton("Clear Active Targets", 7, spawnSection, false)
 local themeBtn = createButton("Cycle Default Themes (10)", 8, spawnSection, false)
 
--- Reopen Floating Button
+-- Draggable Reopen Floating Button
 local openBtn = Instance.new("TextButton")
 openBtn.Name = "ReopenButton"
-openBtn.Size = UDim2.new(0, 50, 0, 50)
-openBtn.Position = UDim2.new(0, 20, 1, -70)
+openBtn.Size = UDim2.new(0, 52, 0, 52)
+openBtn.Position = UDim2.new(0, 20, 1, -72)
 openBtn.Text = "⚙️"
 openBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 openBtn.BackgroundColor3 = Color3.fromRGB(22, 24, 34)
 openBtn.BackgroundTransparency = 0.15
+openBtn.AutoButtonColor = false
 openBtn.Visible = false
 openBtn.Font = Enum.Font.GothamBold
 openBtn.TextSize = 20
@@ -325,7 +336,8 @@ openBtn.Parent = gui
 Instance.new("UICorner", openBtn).CornerRadius = UDim.new(1, 0)
 local openStroke = Instance.new("UIStroke")
 openStroke.Color = Color3.fromRGB(255, 255, 255)
-openStroke.Transparency = 0.8
+openStroke.Transparency = 0.75
+openStroke.Thickness = 1.2
 openStroke.Parent = openBtn
 
 -- Smooth Window Open/Close Animations
@@ -377,21 +389,23 @@ local function closeWindow()
 	end)
 end
 
-openBtn.MouseButton1Click:Connect(openWindow)
 closeBtn.MouseButton1Click:Connect(closeWindow)
 
--- Single Shared Draggable System (Scale-Aware)
+-- Scale-Aware Draggable System (Supports Main Frame & Reopen Button)
 local activeDragTarget = nil
 local dragInput = nil
 local dragStart = nil
 local startPos = nil
+local lastDragDistance = 0
 
-local function registerDraggable(targetFrame)
+local function registerDraggable(targetFrame, onTapCallback)
 	targetFrame.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			activeDragTarget = targetFrame
+			dragInput = nil
 			dragStart = input.Position
 			startPos = targetFrame.Position
+			lastDragDistance = 0
 		end
 	end)
 
@@ -400,20 +414,27 @@ local function registerDraggable(targetFrame)
 			dragInput = input
 		end
 	end)
+
+	targetFrame.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			if activeDragTarget == targetFrame and lastDragDistance <= 6 and onTapCallback then
+				onTapCallback()
+			end
+		end
+	end)
 end
 
 UserInputService.InputChanged:Connect(function(input)
 	if activeDragTarget and input == dragInput then
-		local scale = uiScale.Scale
-		local delta = (input.Position - dragStart) / scale
-		TweenService:Create(activeDragTarget, TweenInfo.new(0.06, Enum.EasingStyle.Out), {
-			Position = UDim2.new(
-				startPos.X.Scale,
-				startPos.X.Offset + delta.X,
-				startPos.Y.Scale,
-				startPos.Y.Offset + delta.Y
-			)
-		}):Play()
+		local rawDelta = input.Position - dragStart
+		lastDragDistance = rawDelta.Magnitude
+		local scaledDelta = rawDelta / uiScale.Scale
+		activeDragTarget.Position = UDim2.new(
+			startPos.X.Scale,
+			startPos.X.Offset + scaledDelta.X,
+			startPos.Y.Scale,
+			startPos.Y.Offset + scaledDelta.Y
+		)
 	end
 end)
 
@@ -424,8 +445,8 @@ UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 
-registerDraggable(frame)
-registerDraggable(openBtn)
+registerDraggable(frame, nil)
+registerDraggable(openBtn, openWindow)
 
 -- Helper to Get HumanoidRootPart
 local function getHRP()
@@ -524,21 +545,23 @@ local function stopThemeEffects()
 		themeConnection = nil
 	end
 	frameGradient.Enabled = false
+	frameGradient.Offset = Vector2.new(0, 0)
+	frameGradient.Rotation = 0
 	frameStroke.Color = Color3.fromRGB(255, 255, 255)
 	frameStroke.Transparency = 0.85
 end
 
--- Expanded 10 Default Themes
+-- 10 Default Themes
 local DefaultThemes = {
-	{Name = "Midnight",     BG = Color3.fromRGB(15, 15, 22),   Text = Color3.fromRGB(245, 245, 250), Stroke = Color3.fromRGB(255, 255, 255)},
-	{Name = "Daylight",     BG = Color3.fromRGB(238, 240, 248),Text = Color3.fromRGB(22, 24, 34),    Stroke = Color3.fromRGB(40, 45, 60)},
-	{Name = "Emerald",      BG = Color3.fromRGB(10, 30, 22),   Text = Color3.fromRGB(185, 255, 215), Stroke = Color3.fromRGB(50, 220, 140)},
-	{Name = "Nordic Ocean", BG = Color3.fromRGB(14, 26, 40),   Text = Color3.fromRGB(195, 230, 255), Stroke = Color3.fromRGB(80, 180, 255)},
-	{Name = "Cyberpunk",    BG = Color3.fromRGB(28, 10, 30),   Text = Color3.fromRGB(255, 110, 210), Stroke = Color3.fromRGB(255, 60, 180)},
-	{Name = "Crimson Dusk", BG = Color3.fromRGB(32, 12, 16),   Text = Color3.fromRGB(255, 195, 200), Stroke = Color3.fromRGB(235, 65, 80)},
-	{Name = "Sunset Amber", BG = Color3.fromRGB(34, 20, 10),   Text = Color3.fromRGB(255, 220, 175), Stroke = Color3.fromRGB(255, 155, 50)},
-	{Name = "Royal Velvet", BG = Color3.fromRGB(22, 14, 38),   Text = Color3.fromRGB(225, 200, 255), Stroke = Color3.fromRGB(165, 105, 255)},
-	{Name = "Frostbite",    BG = Color3.fromRGB(18, 34, 42),   Text = Color3.fromRGB(215, 250, 255), Stroke = Color3.fromRGB(130, 235, 255)},
+	{Name = "Midnight",     BG = Color3.fromRGB(15, 15, 22),    Text = Color3.fromRGB(245, 245, 250), Stroke = Color3.fromRGB(255, 255, 255)},
+	{Name = "Daylight",     BG = Color3.fromRGB(238, 240, 248), Text = Color3.fromRGB(22, 24, 34),    Stroke = Color3.fromRGB(40, 45, 60)},
+	{Name = "Emerald",      BG = Color3.fromRGB(10, 30, 22),    Text = Color3.fromRGB(185, 255, 215), Stroke = Color3.fromRGB(50, 220, 140)},
+	{Name = "Nordic Ocean", BG = Color3.fromRGB(14, 26, 40),    Text = Color3.fromRGB(195, 230, 255), Stroke = Color3.fromRGB(80, 180, 255)},
+	{Name = "Cyberpunk",    BG = Color3.fromRGB(28, 10, 30),    Text = Color3.fromRGB(255, 110, 210), Stroke = Color3.fromRGB(255, 60, 180)},
+	{Name = "Crimson Dusk", BG = Color3.fromRGB(32, 12, 16),    Text = Color3.fromRGB(255, 195, 200), Stroke = Color3.fromRGB(235, 65, 80)},
+	{Name = "Sunset Amber", BG = Color3.fromRGB(34, 20, 10),    Text = Color3.fromRGB(255, 220, 175), Stroke = Color3.fromRGB(255, 155, 50)},
+	{Name = "Royal Velvet", BG = Color3.fromRGB(22, 14, 38),    Text = Color3.fromRGB(225, 200, 255), Stroke = Color3.fromRGB(165, 105, 255)},
+	{Name = "Frostbite",    BG = Color3.fromRGB(18, 34, 42),    Text = Color3.fromRGB(215, 250, 255), Stroke = Color3.fromRGB(130, 235, 255)},
 	{Name = "Rainbow",      Dynamic = "Rainbow"}
 }
 local themeIndex = 1
@@ -568,8 +591,41 @@ themeBtn.MouseButton1Click:Connect(function()
 	showFrameMessage("Theme: " .. chosen.Name, chosen.Stroke or Color3.fromRGB(200, 220, 255))
 end)
 
--- 8 Super Unique Animated Premium Themes (Shader-Style Gradients + Pulsing Borders)
+-- Super Unique Premium Themes (12 Animated Shaders + User-ID Restricted Special Theme)
 local UniquePremiumThemes = {
+	{
+		Name = "👑 Avery Quad-Core (ID Exclusive)",
+		Desc = "Light Blue • Cyan • Red • Yellow (Owner ID Only)",
+		Accent = Color3.fromRGB(0, 245, 255),
+		RequiresOwnerId = true,
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Color3.fromRGB(115, 215, 255)), -- Light Blue
+				ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 245, 235)),   -- Cyan
+				ColorSequenceKeypoint.new(0.66, Color3.fromRGB(255, 48, 72)),    -- Red
+				ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 225, 55)),   -- Yellow
+			})
+			title.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+			local quadPalette = {
+				Color3.fromRGB(115, 215, 255),
+				Color3.fromRGB(0, 245, 235),
+				Color3.fromRGB(255, 48, 72),
+				Color3.fromRGB(255, 225, 55),
+			}
+
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = (t * 42) % 360
+				frameGradient.Offset = Vector2.new(math.sin(t * 1.6) * 0.25, math.cos(t * 1.4) * 0.2)
+				local idx = (math.floor(t * 1.5) % #quadPalette) + 1
+				frameStroke.Color = quadPalette[idx]
+				frameStroke.Transparency = 0.25 + math.sin(t * 4) * 0.15
+			end)
+		end
+	},
 	{
 		Name = "🌌 Singularity",
 		Desc = "Rotating black-hole event horizon",
@@ -742,14 +798,78 @@ local UniquePremiumThemes = {
 				frameStroke.Transparency = 0.4
 			end)
 		end
+	},
+	{
+		Name = "💎 Prism Fracture",
+		Desc = "Sharp refracting sapphire & gold facets",
+		Accent = Color3.fromRGB(95, 195, 255),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(14, 26, 48)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(36, 58, 92)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(68, 52, 18))
+			})
+			title.TextColor3 = Color3.fromRGB(225, 242, 255)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = (t * 65) % 360
+				frameStroke.Color = Color3.fromRGB(95, 195, 255)
+				frameStroke.Transparency = 0.3 + math.abs(math.sin(t * 2)) * 0.35
+			end)
+		end
+	},
+	{
+		Name = "🌋 Supernova Core",
+		Desc = "White-hot star burst & magenta shockwave",
+		Accent = Color3.fromRGB(255, 85, 145),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(24, 10, 32)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 28, 66)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(55, 22, 14))
+			})
+			title.TextColor3 = Color3.fromRGB(255, 215, 230)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Offset = Vector2.new(0, math.sin(t * 2.4) * 0.3)
+				frameGradient.Rotation = 135
+				frameStroke.Color = Color3.fromRGB(255, 85, 145)
+				frameStroke.Transparency = 0.25 + math.cos(t * 5) * 0.2
+			end)
+		end
+	},
+	{
+		Name = "🌊 Abyssal Mirage",
+		Desc = "Deep ocean trench & electric lime shimmer",
+		Accent = Color3.fromRGB(120, 255, 130),
+		Apply = function()
+			frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			frameGradient.Enabled = true
+			frameGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(8, 20, 30)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(16, 48, 44)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 26, 36))
+			})
+			title.TextColor3 = Color3.fromRGB(210, 255, 215)
+			themeConnection = RunService.RenderStepped:Connect(function()
+				local t = os.clock()
+				frameGradient.Rotation = 15 + math.sin(t * 1.4) * 35
+				frameStroke.Color = Color3.fromRGB(120, 255, 130)
+				frameStroke.Transparency = 0.35 + math.sin(t * 3) * 0.25
+			end)
+		end
 	}
 }
 
 -- Populate Separate Premium Section
 local premiumHeaderNote = Instance.new("TextLabel")
-premiumHeaderNote.Size = UDim2.new(1, -4, 0, 20)
+premiumHeaderNote.Size = UDim2.new(1, -6, 0, 20)
 premiumHeaderNote.BackgroundTransparency = 1
-premiumHeaderNote.Text = "ANIMATED SHADER THEMES (8)"
+premiumHeaderNote.Text = "ANIMATED SHADER THEMES (SCROLL FOR ALL 12)"
 premiumHeaderNote.Font = Enum.Font.GothamBold
 premiumHeaderNote.TextSize = 10
 premiumHeaderNote.TextColor3 = Color3.fromRGB(165, 170, 190)
@@ -759,7 +879,7 @@ premiumHeaderNote.Parent = premiumSection
 
 for idx, pTheme in ipairs(UniquePremiumThemes) do
 	local card = Instance.new("TextButton")
-	card.Size = UDim2.new(1, -4, 0, 48)
+	card.Size = UDim2.new(1, -6, 0, 50)
 	card.BackgroundColor3 = Color3.fromRGB(28, 30, 42)
 	card.BackgroundTransparency = 0.2
 	card.Text = ""
@@ -770,13 +890,13 @@ for idx, pTheme in ipairs(UniquePremiumThemes) do
 	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
 	local cStroke = Instance.new("UIStroke")
 	cStroke.Color = pTheme.Accent
-	cStroke.Transparency = 0.65
-	cStroke.Thickness = 1
+	cStroke.Transparency = pTheme.RequiresOwnerId and 0.25 or 0.65
+	cStroke.Thickness = pTheme.RequiresOwnerId and 1.4 or 1
 	cStroke.Parent = card
 
 	local nameLbl = Instance.new("TextLabel")
 	nameLbl.Size = UDim2.new(1, -20, 0, 20)
-	nameLbl.Position = UDim2.new(0, 12, 0, 5)
+	nameLbl.Position = UDim2.new(0, 12, 0, 6)
 	nameLbl.BackgroundTransparency = 1
 	nameLbl.Text = pTheme.Name
 	nameLbl.Font = Enum.Font.GothamBold
@@ -787,7 +907,7 @@ for idx, pTheme in ipairs(UniquePremiumThemes) do
 
 	local descLbl = Instance.new("TextLabel")
 	descLbl.Size = UDim2.new(1, -20, 0, 16)
-	descLbl.Position = UDim2.new(0, 12, 0, 25)
+	descLbl.Position = UDim2.new(0, 12, 0, 26)
 	descLbl.BackgroundTransparency = 1
 	descLbl.Text = pTheme.Desc
 	descLbl.Font = Enum.Font.Gotham
@@ -798,16 +918,24 @@ for idx, pTheme in ipairs(UniquePremiumThemes) do
 
 	card.MouseEnter:Connect(function()
 		TweenService:Create(card, TweenInfo.new(0.15), {BackgroundTransparency = 0.02}):Play()
-		TweenService:Create(cStroke, TweenInfo.new(0.15), {Transparency = 0.2}):Play()
+		TweenService:Create(cStroke, TweenInfo.new(0.15), {Transparency = 0.15}):Play()
 	end)
 
 	card.MouseLeave:Connect(function()
 		TweenService:Create(card, TweenInfo.new(0.15), {BackgroundTransparency = 0.2}):Play()
-		TweenService:Create(cStroke, TweenInfo.new(0.15), {Transparency = 0.65}):Play()
+		TweenService:Create(cStroke, TweenInfo.new(0.15), {Transparency = pTheme.RequiresOwnerId and 0.25 or 0.65}):Play()
 	end)
 
 	card.MouseButton1Click:Connect(function()
 		if premiumLocked or not verified then return end
+
+		-- Strictly checks Roblox UserId for the exclusive theme
+		if pTheme.RequiresOwnerId and not isAuthorizedOwner() then
+			flash(Color3.fromRGB(255, 65, 65))
+			showFrameMessage("Denied: Restricted to authorized UserId only.", Color3.fromRGB(255, 95, 95))
+			return
+		end
+
 		stopThemeEffects()
 		pTheme.Apply()
 		flash(pTheme.Accent)
@@ -944,7 +1072,7 @@ local function openPremiumModal()
 	subText.Size = UDim2.new(1, -28, 0, 20)
 	subText.Position = UDim2.new(0, 14, 0, 36)
 	subText.BackgroundTransparency = 1
-	subText.Text = "Enter access key to unlock 8 animated shaders."
+	subText.Text = "Enter access key to unlock animated shaders."
 	subText.Font = Enum.Font.Gotham
 	subText.TextSize = 11
 	subText.TextColor3 = Color3.fromRGB(165, 170, 190)
@@ -1101,4 +1229,4 @@ if player.Character then
 	task.spawn(setupCharacter, player.Character, true)
 end
 
-print("✅ Avery's Modernized Auto Spawn Suite v3.0 Loaded Successfully.")
+print("✅ Avery's Modernized Auto Spawn Suite v4.0 Loaded Successfully.")
