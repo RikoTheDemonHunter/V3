@@ -10,7 +10,7 @@ local camera = workspace.CurrentCamera
 
 -- Replace 0 with your actual Roblox UserId (add more comma-separated IDs if needed)
 local AUTHORIZED_USER_IDS = {
-	[0] = true,
+	[1497286101] = true,
 }
 
 local function isAuthorizedOwner()
