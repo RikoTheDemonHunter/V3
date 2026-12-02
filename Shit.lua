@@ -664,12 +664,12 @@ Themes:Button("Transparent Style", function() Library:SetStyle("Transparent") en
 Themes:Button("Glossy Glass Style", function() Library:SetStyle("Glossy") end)
 
 local drinkTier = {
-	{req = 2000000, name = "Garlic Juice"}, {req = 1000000, name = "Thunder Fizz"},
-	{req = 500000, name = "Omega Burp Juice"}, {req = 230000, name = "Atomic Drink"},
-	{req = 150000, name = "Ninth Drink"}, {req = 60000, name = "Eighth Drink"},
-	{req = 25000, name = "Seventh Drink"}, {req = 10000, name = "Sixth Drink"},
-	{req = 3500, name = "Fifth Drink"}, {req = 1600, name = "Fourth Drink"},
-	{req = 600, name = "Third Drink"}, {req = 150, name = "Second Drink"},
+	{req = 2000000, name = "Garlic Juice"}, {req = 800000, name = "Thunder Fizz"},
+	{req = 250000, name = "Omega Burp Juice"}, {req = 90000, name = "Atomic Drink"},
+	{req = 32500, name = "Lava Lemonade"}, {req = 12000, name = "Swamp Soda"},
+	{req = 4500, name = "Bubblegum Pop"}, {req = 1800, name = "Frosty Fizz"},
+	{req = 750, name = "Bubbly Grapejuice"}, {req = 300, name = "Pineapple Pop"},
+	{req = 100, name = "Berry Burst"}, {req = 25, name = "Lime Soda"},
 	{req = 0, name = "Starter Drink"}
 }
 
