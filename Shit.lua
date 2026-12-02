@@ -667,7 +667,7 @@ local drinkTier = {
 	{req = 2000000, name = "Garlic Juice"}, {req = 80000, name = "Thunder Fizz"},
 	{req = 250000, name = "Omega Burp Juice"}, {req = 90000, name = "Atomic Drink"},
 	{req = 320000, name = "Lava Lemonade"}, {req = 120000, name = "Swamp Soda"},
-	{req = 4500, name = "Bubblegum Fizz"}, {req = 1800, name = "Frosty Fizz"},
+	{req = 4500, name = "Bubblegum Pop"}, {req = 1800, name = "Frosty Fizz"},
 	{req = 750, name = "Bubbly Grapejuice"}, {req = 300, name = "Pineapple Pop"},
 	{req = 100, name = "Berry Burst"}, {req = 25, name = "Lime Soda"},
 	{req = 0, name = "Starter Drink"}
