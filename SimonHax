@@ -1768,69 +1768,17 @@ LocalPlayer:Slider("Camera FOV", 70, 120, 70, function(val)
 	end
 end)
 
-LocalPlayer:Toggle("Walk on Water", function(state)
-	getgenv().walkOnWater = state
-	if getgenv().waterWalkConn then
-		getgenv().waterWalkConn:Disconnect()
-		getgenv().waterWalkConn = nil
-	end
-	if getgenv().waterPlatform then
-		getgenv().waterPlatform:Destroy()
-		getgenv().waterPlatform = nil
-	end
-
-	if state then
-		local plat = Instance.new("Part")
-		plat.Name = "AveryWaterPlatform"
-		plat.Size = Vector3.new(18, 1, 18)
-		plat.Anchored = true
-		plat.Transparency = 1
-		plat.CanCollide = false
-		plat.Parent = workspace
-		getgenv().waterPlatform = plat
-
-		local terrain = workspace:FindFirstChildOfClass("Terrain")
-		local rayParams = RaycastParams.new()
-		rayParams.FilterType = Enum.RaycastFilterType.Include
-		if terrain then
-			rayParams.FilterDescendantsInstances = {terrain}
+LocalPlayer:Toggle("Walk on Water", function(bool)
+getgenv().walkonwater = bool
+	for i,v in pairs(workspace:GetChildren()) do
+		if v:IsA("Part") then
+			if v.Color == Color3.fromRGB(9, 137, 207) then
+				v.CanCollide = getgenv().walkonwater
+			end
 		end
-
-		getgenv().waterWalkConn = RunService.Heartbeat:Connect(function()
-			if not getgenv().walkOnWater or not plat.Parent then return end
-			local char = player.Character
-			local hrp = char and char:FindFirstChild("HumanoidRootPart")
-			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			if not hrp or not hum then
-				plat.CanCollide = false
-				return
-			end
-
-			local hitWaterY = nil
-			if terrain then
-				local res = workspace:Raycast(hrp.Position + Vector3.new(0, 12, 0), Vector3.new(0, -35, 0), rayParams)
-				if res and res.Material == Enum.Material.Water then
-					hitWaterY = res.Position.Y
-				end
-			end
-
-			if hitWaterY then
-				local footOffset = (hum.HipHeight + (hrp.Size.Y * 0.5))
-				if hrp.Position.Y - footOffset <= hitWaterY + 1.2 then
-					plat.CanCollide = true
-					plat.CFrame = CFrame.new(hrp.Position.X, hitWaterY - 0.45, hrp.Position.Z)
-					if hrp.Position.Y - footOffset < hitWaterY - 0.1 then
-						hrp.CFrame = CFrame.new(hrp.Position.X, hitWaterY + footOffset + 0.15, hrp.Position.Z)
-					end
-				else
-					plat.CanCollide = false
-				end
-			else
-				plat.CanCollide = false
-			end
-		end)
 	end
 end)
+
 
 LocalPlayer:Slider("Fly Speed", 16, 200, 60, function(val)
 	flySpeed = val
@@ -2128,12 +2076,44 @@ Misc:Button("Castle", function()
 	end)
 end)
 
+Misc:Button("Spectate Gui", function(state)
+if state then
+pcall(function()
+	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Spectate.lua"))()
+end)
+
 -- Scripts Tab
 Scripts:Label("--- External Modules ---")
-Scripts:Button("Reload Modern Equip", function()
-	pcall(function()
-		loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/78b69f79b7fa24fd0d20faa46c5cf85f/raw/2bc6ab144c95e2463d72060f2936befae2c5ccf1/Modern%2520Equip.lua"))()
-	end)
+Scripts:Button("SimonHax", function()
+	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/main/SimonHax"))()
+end)
+Scripts:Button("Orion V1", function()
+	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Orion%20Lib.lua"))()
+end)
+Scripts:Button("V7", function()
+	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/V7"))()
+end)
+Scripts:Button("Emotes-Hub", function()
+	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Emotes.lua"))()
+end)
+
+Scripts:Button("Shift-Lock", function()
+       loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Permanent-Shiftlock-7513"))()
+end)		
+
+Scripts:Button("Slow-Drink", function()
+       loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Slow.lua"))()
+end)		
+
+Scripts:Button("ZeroHub", function()
+           loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/a1bf0423e73a5293c014042960cf4767/raw/faaa622081cbf015f0f54efb256e2ba182b57bca/*****.lua"))()
+end)		
+Scripts:Button("Avery", function()
+	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Zero.lua"))()
+end)
+
+Scripts:Button("FriendList", function()
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/FriendList.lua"))()
 end)
 
 -- Credits Tab (with Live Burp Counter & Prestige Counter)
@@ -2142,9 +2122,23 @@ local burpCounterLbl = Credits:Label("💨 Burp Points: Loading...", true)
 local prestigeCounterLbl = Credits:Label("👑 Prestige: Loading...", true)
 
 Credits:Label("--- Hub Info ---")
-Credits:Label("Avery Hub V3 | DrinkHax")
-Credits:Label("Phone-Scaled • Draggable UI • WaterWalk")
-Credits:Label("Developed by Avery")
+Credits:Label("Developer: Avery")
+Credits:Label("Build Architecture: Modern UI Premium")
+Credits:Label("Discord: 90averyxx")
+Credits:Label("WhiteList System")
+
+local DateTimeLabel = Credits:Label("Date & Time: Loading...")
+local LocationLabel = Credits:Label("Location: Loading...")
+
+task.spawn(function()
+	while task.wait(1) do
+		if DateTimeLabel and DateTimeLabel.Parent then
+			DateTimeLabel.Text = "Date & Time: " .. os.date("%A, %B %d %Y | %I:%M:%S %p")
+		else
+			break
+		end
+	end
+end)
 
 -- Live Stat Tracker for Burp Points & Prestige
 task.spawn(function()
