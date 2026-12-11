@@ -1641,15 +1641,6 @@ AutoFarm:Toggle("Auto Unlock / Buy Drinks", function(state)
 	end
 end)
 
-AutoFarm:Toggle("Auto Drop Drink Loop", function(state)
-	getgenv().autoDropDrink = state
-	while getgenv().autoDropDrink do
-		RunAutoEquipEngine()
-		task.wait(0.2)
-		TriggerNativeDrop()
-		task.wait(1.0)
-	end
-end)
 
 AutoFarm:Label("--- Prestige & Gem Farming ---")
 AutoFarm:Toggle("Auto Prestige", function(state)
