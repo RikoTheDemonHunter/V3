@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterPack = game:GetService("StarterPack")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
@@ -36,27 +37,30 @@ end
 LoadSettings()
 
 local Theme = {
-	Background = Color3.fromRGB(14, 16, 26),
-	Card = Color3.fromRGB(22, 25, 39),
-	CardHover = Color3.fromRGB(29, 33, 50),
-	SideBar = Color3.fromRGB(10, 12, 20),
-	Accent = Color3.fromRGB(0, 200, 255),
-	TextColor = Color3.fromRGB(245, 248, 255),
-	MutedText = Color3.fromRGB(165, 172, 195),
-	Alert = Color3.fromRGB(255, 80, 95),
-	Success = Color3.fromRGB(0, 220, 130),
-	Highlight = Color3.fromRGB(255, 215, 0)
+	Background = Color3.fromRGB(11, 13, 22),
+	Card = Color3.fromRGB(20, 24, 38),
+	CardHover = Color3.fromRGB(28, 34, 54),
+	SideBar = Color3.fromRGB(8, 10, 17),
+	Accent = Color3.fromRGB(0, 210, 255),
+	TextColor = Color3.fromRGB(248, 250, 255),
+	MutedText = Color3.fromRGB(162, 172, 200),
+	Alert = Color3.fromRGB(255, 78, 96),
+	Success = Color3.fromRGB(16, 225, 135),
+	Highlight = Color3.fromRGB(255, 215, 70)
 }
 
 local ACCENT_PALETTE = {
-	["Ethereal Blue"] = Color3.fromRGB(0, 200, 255),
+	["Ethereal Blue"] = Color3.fromRGB(0, 210, 255),
 	["Light Blue"] = Color3.fromRGB(130, 215, 255),
 	["Lime"] = Color3.fromRGB(110, 240, 95),
 	["Pink"] = Color3.fromRGB(255, 110, 200),
 	["Red"] = Color3.fromRGB(255, 75, 75),
 	["Orange"] = Color3.fromRGB(255, 140, 50),
 	["Sunset Amber"] = Color3.fromRGB(255, 185, 45),
-	["Arctic Frost"] = Color3.fromRGB(175, 240, 255)
+	["Arctic Frost"] = Color3.fromRGB(175, 240, 255),
+	["Solar Flare"] = Color3.fromRGB(255, 115, 35),
+	["Sakura Blossom"] = Color3.fromRGB(255, 145, 195),
+	["Crimson Eclipse"] = Color3.fromRGB(220, 38, 70)
 }
 
 local url = "https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/switcher.json"
@@ -65,20 +69,22 @@ local banlistUrl = "https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs
 local function GetDeviceProfile()
 	local vp = (camera and camera.ViewportSize) or Vector2.new(1280, 720)
 	local isTouch = UserInputService.TouchEnabled
-	local isCompact = vp.X < 680 or vp.Y < 480
+	local isPhone = isTouch and (math.min(vp.X, vp.Y) < 650 or vp.X < 760)
+	local isCompact = vp.X < 700 or vp.Y < 480
 
 	local label = "Desktop"
-	if isTouch and vp.X < 768 then
-		label = "Mobile"
+	if isPhone then
+		label = "Phone"
 	elseif isTouch then
-		label = "Tablet / Touch"
+		label = "Tablet"
 	elseif isCompact then
-		label = "Compact Window"
+		label = "Compact"
 	end
 
 	return {
 		Viewport = vp,
 		IsTouch = isTouch,
+		IsPhone = isPhone,
 		IsCompact = isCompact,
 		Label = label
 	}
@@ -88,14 +94,16 @@ local function ComputeResponsiveScale(baseWidth, baseHeight, isIntro)
 	local profile = GetDeviceProfile()
 	local vp = profile.Viewport
 	local minDim = math.min(vp.X, vp.Y)
-	local ratioScale = math.clamp(minDim / (isIntro and 680 or 720), 0.62, 1.15)
-	local touchBoost = profile.IsTouch and 1.05 or 1.0
 
-	local targetW = baseWidth * ratioScale * touchBoost
-	local targetH = baseHeight * ratioScale * touchBoost
+	local baseRef = isIntro and 620 or (profile.IsPhone and 520 or 700)
+	local ratioScale = math.clamp(minDim / baseRef, 0.78, 1.2)
+	local deviceBoost = profile.IsPhone and 1.24 or (profile.IsTouch and 1.12 or 1.0)
 
-	local maxW = vp.X * (isIntro and 0.9 or 0.94)
-	local maxH = vp.Y * (isIntro and 0.84 or 0.9)
+	local targetW = baseWidth * ratioScale * deviceBoost
+	local targetH = baseHeight * ratioScale * deviceBoost
+
+	local maxW = vp.X * (profile.IsPhone and 0.96 or (isIntro and 0.9 or 0.94))
+	local maxH = vp.Y * (profile.IsPhone and 0.92 or (isIntro and 0.84 or 0.9))
 
 	if targetW > maxW then
 		local shrink = maxW / targetW
@@ -108,7 +116,7 @@ local function ComputeResponsiveScale(baseWidth, baseHeight, isIntro)
 		targetH *= shrink
 	end
 
-	return UDim2.fromOffset(math.floor(targetW), math.floor(targetH)), math.clamp(ratioScale * touchBoost, 0.62, 1.25), profile
+	return UDim2.fromOffset(math.floor(targetW), math.floor(targetH)), math.clamp(ratioScale * deviceBoost, 0.78, 1.38), profile
 end
 
 local function isBanned(userId, banlist)
@@ -166,7 +174,7 @@ frame.Size = introSize
 frame.Position = UDim2.fromScale(0.5, 0.5)
 frame.AnchorPoint = Vector2.new(0.5, 0.5)
 frame.BackgroundColor3 = Theme.Background
-frame.BackgroundTransparency = 0.12
+frame.BackgroundTransparency = 0.1
 frame.BorderSizePixel = 0
 frame.Parent = introGui
 
@@ -175,7 +183,7 @@ uiScale.Scale = introScaleVal
 uiScale.Parent = frame
 
 local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 14)
+corner.CornerRadius = UDim.new(0, 16)
 corner.Parent = frame
 
 local dateLabel = Instance.new("TextLabel")
@@ -349,13 +357,65 @@ TweenService:Create(uiScale, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.Eas
 task.wait(0.45)
 introGui:Destroy()
 
--- Modern UI Library
+-- Helper to make any GuiObject draggable without blocking normal clicks
+local function EnableDrag(handleObj, moveTarget, onDragStateChange)
+	moveTarget = moveTarget or handleObj
+	local activeInput = nil
+	local dragStart = nil
+	local startPos = nil
+	local moved = false
+
+	handleObj.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			activeInput = input
+			dragStart = input.Position
+			startPos = moveTarget.Position
+			moved = false
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if activeInput and input == activeInput and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			if delta.Magnitude > 5 then
+				if not moved then
+					moved = true
+					if onDragStateChange then onDragStateChange(true) end
+				end
+				moveTarget.Position = UDim2.new(
+					startPos.X.Scale,
+					startPos.X.Offset + delta.X,
+					startPos.Y.Scale,
+					startPos.Y.Offset + delta.Y
+				)
+			end
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if activeInput and input == activeInput then
+			activeInput = nil
+			if moved then
+				task.defer(function()
+					if onDragStateChange then onDragStateChange(false) end
+				end)
+			end
+		end
+	end)
+
+	return function()
+		return moved
+	end
+end
+
+-- Super Modern UI Library
 local ModernLib = {}
 
 function ModernLib:CreateMain(hubTitle)
 	local ScreenGui = Instance.new("ScreenGui")
 	ScreenGui.Name = "AveryHubUI"
 	ScreenGui.ResetOnSpawn = false
+	ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	local parentOk = pcall(function()
 		ScreenGui.Parent = game:GetService("CoreGui")
 	end)
@@ -363,7 +423,7 @@ function ModernLib:CreateMain(hubTitle)
 		ScreenGui.Parent = playerGui
 	end
 
-	local initialSize, initialScale, currentProfile = ComputeResponsiveScale(610, 400, false)
+	local initialSize, initialScale, currentProfile = ComputeResponsiveScale(640, 420, false)
 
 	local MainFrame = Instance.new("Frame")
 	MainFrame.Name = "Main"
@@ -372,6 +432,7 @@ function ModernLib:CreateMain(hubTitle)
 	MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 	MainFrame.BackgroundColor3 = Theme.Background
 	MainFrame.BorderSizePixel = 0
+	MainFrame.Active = true
 	MainFrame.Parent = ScreenGui
 
 	local MainScale = Instance.new("UIScale")
@@ -379,41 +440,49 @@ function ModernLib:CreateMain(hubTitle)
 	MainScale.Parent = MainFrame
 
 	local MainCorner = Instance.new("UICorner")
-	MainCorner.CornerRadius = UDim.new(0, 14)
+	MainCorner.CornerRadius = UDim.new(0, 16)
 	MainCorner.Parent = MainFrame
 
 	local MainStroke = Instance.new("UIStroke")
 	MainStroke.Color = Theme.Accent
-	MainStroke.Thickness = 1.6
+	MainStroke.Thickness = 1.8
 	MainStroke.Parent = MainFrame
 
 	-- Top Header Bar
 	local TopBar = Instance.new("Frame")
 	TopBar.Name = "TopBar"
-	TopBar.Size = UDim2.new(1, 0, 0, 44)
+	TopBar.Size = UDim2.new(1, 0, 0, 46)
 	TopBar.BackgroundColor3 = Theme.SideBar
 	TopBar.BorderSizePixel = 0
+	TopBar.Active = true
 	TopBar.Parent = MainFrame
 
 	local TopCorner = Instance.new("UICorner")
-	TopCorner.CornerRadius = UDim.new(0, 14)
+	TopCorner.CornerRadius = UDim.new(0, 16)
 	TopCorner.Parent = TopBar
 
+	local AccentStrip = Instance.new("Frame")
+	AccentStrip.Size = UDim2.new(1, -24, 0, 2)
+	AccentStrip.Position = UDim2.new(0, 12, 1, -2)
+	AccentStrip.BackgroundColor3 = Theme.Accent
+	AccentStrip.BorderSizePixel = 0
+	AccentStrip.Parent = TopBar
+
 	local TitleLabel = Instance.new("TextLabel")
-	TitleLabel.Size = UDim2.new(0.58, -12, 1, 0)
+	TitleLabel.Size = UDim2.new(0.54, -12, 1, 0)
 	TitleLabel.Position = UDim2.new(0, 14, 0, 0)
 	TitleLabel.BackgroundTransparency = 1
 	TitleLabel.Font = Enum.Font.GothamBold
 	TitleLabel.Text = hubTitle
 	TitleLabel.TextColor3 = Theme.Accent
-	TitleLabel.TextSize = 16
+	TitleLabel.TextSize = 15
 	TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
 	TitleLabel.TextTruncate = Enum.TextTruncate.AtEnd
 	TitleLabel.Parent = TopBar
 
 	local MetaBadge = Instance.new("TextLabel")
 	MetaBadge.Size = UDim2.new(0.28, 0, 1, 0)
-	MetaBadge.Position = UDim2.new(0.58, 0, 0, 0)
+	MetaBadge.Position = UDim2.new(0.54, 0, 0, 0)
 	MetaBadge.BackgroundTransparency = 1
 	MetaBadge.Font = Enum.Font.GothamMedium
 	MetaBadge.TextSize = 11
@@ -424,28 +493,28 @@ function ModernLib:CreateMain(hubTitle)
 	MetaBadge.Parent = TopBar
 
 	local ResetPosBtn = Instance.new("TextButton")
-	ResetPosBtn.Size = UDim2.fromOffset(26, 26)
-	ResetPosBtn.Position = UDim2.new(1, -66, 0.5, -13)
+	ResetPosBtn.Size = UDim2.fromOffset(28, 28)
+	ResetPosBtn.Position = UDim2.new(1, -68, 0.5, -14)
 	ResetPosBtn.BackgroundColor3 = Theme.Card
 	ResetPosBtn.Font = Enum.Font.GothamBold
 	ResetPosBtn.Text = "⌖"
 	ResetPosBtn.TextColor3 = Theme.TextColor
-	ResetPosBtn.TextSize = 13
+	ResetPosBtn.TextSize = 14
 	ResetPosBtn.Parent = TopBar
 
 	local ResetPosCorner = Instance.new("UICorner")
-	ResetPosCorner.CornerRadius = UDim.new(0, 6)
+	ResetPosCorner.CornerRadius = UDim.new(0, 8)
 	ResetPosCorner.Parent = ResetPosBtn
 
 	ResetPosBtn.MouseButton1Click:Connect(function()
-		TweenService:Create(MainFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {
+		TweenService:Create(MainFrame, TweenInfo.new(0.22, Enum.EasingStyle.Quad), {
 			Position = UDim2.fromScale(0.5, 0.5)
 		}):Play()
 	end)
 
 	local CloseBtn = Instance.new("ImageButton")
-	CloseBtn.Size = UDim2.fromOffset(24, 24)
-	CloseBtn.Position = UDim2.new(1, -34, 0.5, -12)
+	CloseBtn.Size = UDim2.fromOffset(26, 26)
+	CloseBtn.Position = UDim2.new(1, -35, 0.5, -13)
 	CloseBtn.BackgroundTransparency = 1
 	CloseBtn.Image = "rbxassetid://3926305904"
 	CloseBtn.ImageRectOffset = Vector2.new(284, 4)
@@ -453,16 +522,16 @@ function ModernLib:CreateMain(hubTitle)
 	CloseBtn.ImageColor3 = Theme.Alert
 	CloseBtn.Parent = TopBar
 
-	-- Floating Minimize Button
+	-- Floating Minimize Pill / Button
 	local MinimizeBtn = Instance.new("TextButton")
 	MinimizeBtn.Name = "MinimizeButton"
-	MinimizeBtn.Size = UDim2.fromOffset(56, 56)
-	MinimizeBtn.Position = UDim2.new(0, 20, 0.5, -28)
+	MinimizeBtn.Size = UDim2.fromOffset(62, 62)
+	MinimizeBtn.Position = UDim2.new(0, 18, 0.5, -31)
 	MinimizeBtn.BackgroundColor3 = Theme.Background
 	MinimizeBtn.BorderSizePixel = 0
 	MinimizeBtn.Text = "⚡"
 	MinimizeBtn.TextColor3 = Theme.Accent
-	MinimizeBtn.TextSize = 24
+	MinimizeBtn.TextSize = 26
 	MinimizeBtn.Font = Enum.Font.GothamBold
 	MinimizeBtn.Visible = false
 	MinimizeBtn.Active = true
@@ -474,8 +543,20 @@ function ModernLib:CreateMain(hubTitle)
 
 	local MinStroke = Instance.new("UIStroke")
 	MinStroke.Color = Theme.Accent
-	MinStroke.Thickness = 2
+	MinStroke.Thickness = 2.2
 	MinStroke.Parent = MinimizeBtn
+
+	local minJustDragged = false
+	EnableDrag(MinimizeBtn, MinimizeBtn, function(isDragging)
+		if not isDragging then
+			minJustDragged = true
+			task.delay(0.05, function() minJustDragged = false end)
+		end
+	end)
+
+	-- Make MainFrame itself draggable as well as TopBar
+	EnableDrag(MainFrame, MainFrame)
+	EnableDrag(TopBar, MainFrame)
 
 	CloseBtn.MouseButton1Click:Connect(function()
 		MainFrame.Visible = false
@@ -483,6 +564,7 @@ function ModernLib:CreateMain(hubTitle)
 	end)
 
 	MinimizeBtn.MouseButton1Click:Connect(function()
+		if minJustDragged then return end
 		MinimizeBtn.Visible = false
 		MainFrame.Visible = true
 	end)
@@ -492,41 +574,6 @@ function ModernLib:CreateMain(hubTitle)
 			ScreenGui.Enabled = not ScreenGui.Enabled
 		end
 	end)
-
-	local function MakeDraggable(targetObj)
-		local dragging, dragInput, dragStart, startPos
-		targetObj.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				dragging = true
-				dragStart = input.Position
-				startPos = targetObj.Position
-				input.Changed:Connect(function()
-					if input.UserInputState == Enum.UserInputState.End then
-						dragging = false
-					end
-				end)
-			end
-		end)
-		targetObj.InputChanged:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-				dragInput = input
-			end
-		end)
-		UserInputService.InputChanged:Connect(function(input)
-			if input == dragInput and dragging then
-				local delta = input.Position - dragStart
-				targetObj.Position = UDim2.new(
-					startPos.X.Scale,
-					startPos.X.Offset + delta.X,
-					startPos.Y.Scale,
-					startPos.Y.Offset + delta.Y
-				)
-			end
-		end)
-	end
-
-	MakeDraggable(TopBar)
-	MakeDraggable(MinimizeBtn)
 
 	player.Chatted:Connect(function(msg)
 		local lowered = msg:lower()
@@ -540,22 +587,23 @@ function ModernLib:CreateMain(hubTitle)
 			getgenv().speedHack = false
 			getgenv().infJump = false
 			getgenv().noclip = false
+			getgenv().flyEnabled = false
 			ScreenGui:Destroy()
 		end
 	end)
 
 	local SideBar = Instance.new("ScrollingFrame")
-	SideBar.Size = UDim2.new(0, 148, 1, -60)
-	SideBar.Position = UDim2.new(0, 10, 0, 52)
+	SideBar.Size = UDim2.new(0, 146, 1, -62)
+	SideBar.Position = UDim2.new(0, 10, 0, 54)
 	SideBar.BackgroundColor3 = Theme.SideBar
 	SideBar.BorderSizePixel = 0
-	SideBar.ScrollBarThickness = 2
+	SideBar.ScrollBarThickness = 3
 	SideBar.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	SideBar.CanvasSize = UDim2.new(0, 0, 0, 0)
 	SideBar.Parent = MainFrame
 
 	local SideCorner = Instance.new("UICorner")
-	SideCorner.CornerRadius = UDim.new(0, 10)
+	SideCorner.CornerRadius = UDim.new(0, 12)
 	SideCorner.Parent = SideBar
 
 	local SidePadding = Instance.new("UIPadding")
@@ -570,23 +618,23 @@ function ModernLib:CreateMain(hubTitle)
 	SideList.Parent = SideBar
 
 	local Container = Instance.new("Frame")
-	Container.Size = UDim2.new(1, -174, 1, -60)
-	Container.Position = UDim2.new(0, 166, 0, 52)
+	Container.Size = UDim2.new(1, -172, 1, -62)
+	Container.Position = UDim2.new(0, 164, 0, 54)
 	Container.BackgroundTransparency = 1
 	Container.Parent = MainFrame
 
 	local function RefreshMainLayout()
 		if not MainFrame.Parent then return end
-		local newSize, newScale, prof = ComputeResponsiveScale(610, 400, false)
+		local newSize, newScale, prof = ComputeResponsiveScale(640, 420, false)
 		currentProfile = prof
 		MainFrame.Size = newSize
 		MainScale.Scale = newScale
 
-		local sideW = prof.IsCompact and 122 or 148
-		SideBar.Size = UDim2.new(0, sideW, 1, -60)
-		Container.Size = UDim2.new(1, -(sideW + 26), 1, -60)
-		Container.Position = UDim2.new(0, sideW + 16, 0, 52)
-		MetaBadge.Visible = not prof.IsCompact
+		local sideW = prof.IsPhone and 108 or (prof.IsCompact and 122 or 146)
+		SideBar.Size = UDim2.new(0, sideW, 1, -62)
+		Container.Size = UDim2.new(1, -(sideW + 26), 1, -62)
+		Container.Position = UDim2.new(0, sideW + 16, 0, 54)
+		MetaBadge.Visible = not prof.IsPhone
 		MetaBadge.Text = prof.Label .. " • " .. tostring(SavedSettings["ActiveTheme"] or "Ethereal Blue")
 	end
 
@@ -603,6 +651,7 @@ function ModernLib:CreateMain(hubTitle)
 	end
 
 	RegisterAccentObject(MainStroke, "Color")
+	RegisterAccentObject(AccentStrip, "BackgroundColor3")
 	RegisterAccentObject(MinStroke, "Color")
 	RegisterAccentObject(MinimizeBtn, "TextColor3")
 	RegisterAccentObject(TitleLabel, "TextColor3")
@@ -644,6 +693,12 @@ function ModernLib:CreateMain(hubTitle)
 			elseif mode == "Emerald Pulse" then
 				local sine = (math.sin(t * 1.5) + 1) / 2
 				color = Color3.fromRGB(16, 185, 129):Lerp(Color3.fromRGB(110, 255, 185), sine)
+			elseif mode == "Void Matrix" then
+				local sine = (math.sin(t * 1.8) + 1) / 2
+				color = Color3.fromRGB(0, 255, 120):Lerp(Color3.fromRGB(0, 140, 255), sine)
+			elseif mode == "Aurora Borealis" then
+				local sine = (math.sin(t * 1.1) + 1) / 2
+				color = Color3.fromRGB(56, 255, 205):Lerp(Color3.fromRGB(145, 95, 255), sine)
 			end
 
 			if not color then return end
@@ -660,7 +715,7 @@ function ModernLib:CreateMain(hubTitle)
 
 	function Tabs:Tab(tabName)
 		local TabBtn = Instance.new("TextButton")
-		TabBtn.Size = UDim2.new(1, 0, 0, 34)
+		TabBtn.Size = UDim2.new(1, 0, 0, currentProfile.IsPhone and 38 or 34)
 		TabBtn.BackgroundColor3 = Theme.Card
 		TabBtn.Font = Enum.Font.GothamSemibold
 		TabBtn.TextColor3 = Theme.MutedText
@@ -669,7 +724,7 @@ function ModernLib:CreateMain(hubTitle)
 		TabBtn.Parent = SideBar
 
 		local tabCorner = Instance.new("UICorner")
-		tabCorner.CornerRadius = UDim.new(0, 7)
+		tabCorner.CornerRadius = UDim.new(0, 8)
 		tabCorner.Parent = TabBtn
 
 		local Page = Instance.new("ScrollingFrame")
@@ -714,16 +769,17 @@ function ModernLib:CreateMain(hubTitle)
 
 		function Elements:Toggle(toggleName, callback)
 			local ToggleFrame = Instance.new("Frame")
-			ToggleFrame.Size = UDim2.new(1, -6, 0, 38)
+			ToggleFrame.Size = UDim2.new(1, -6, 0, currentProfile.IsPhone and 44 or 38)
 			ToggleFrame.BackgroundColor3 = Theme.Card
+			ToggleFrame.Active = true
 			ToggleFrame.Parent = Page
 
 			local toggleCorner = Instance.new("UICorner")
-			toggleCorner.CornerRadius = UDim.new(0, 8)
+			toggleCorner.CornerRadius = UDim.new(0, 10)
 			toggleCorner.Parent = ToggleFrame
 
 			local lbl = Instance.new("TextLabel")
-			lbl.Size = UDim2.new(0.72, 0, 1, 0)
+			lbl.Size = UDim2.new(0.68, 0, 1, 0)
 			lbl.Position = UDim2.new(0, 12, 0, 0)
 			lbl.BackgroundTransparency = 1
 			lbl.Font = Enum.Font.Gotham
@@ -735,15 +791,15 @@ function ModernLib:CreateMain(hubTitle)
 			lbl.Parent = ToggleFrame
 
 			local StatusIndicator = Instance.new("TextButton")
-			StatusIndicator.Size = UDim2.fromOffset(52, 24)
-			StatusIndicator.Position = UDim2.new(1, -62, 0.5, -12)
+			StatusIndicator.Size = UDim2.fromOffset(56, 26)
+			StatusIndicator.Position = UDim2.new(1, -66, 0.5, -13)
 			StatusIndicator.BackgroundColor3 = Theme.SideBar
 			StatusIndicator.Font = Enum.Font.GothamBold
 			StatusIndicator.TextSize = 11
 			StatusIndicator.Parent = ToggleFrame
 
 			local statusCorner = Instance.new("UICorner")
-			statusCorner.CornerRadius = UDim.new(0, 6)
+			statusCorner.CornerRadius = UDim.new(0, 7)
 			statusCorner.Parent = StatusIndicator
 
 			local state = (SavedSettings[toggleName] == true)
@@ -754,7 +810,16 @@ function ModernLib:CreateMain(hubTitle)
 				task.spawn(callback, true)
 			end
 
+			local justDragged = false
+			EnableDrag(ToggleFrame, ToggleFrame, function(dragging)
+				if not dragging then
+					justDragged = true
+					task.delay(0.05, function() justDragged = false end)
+				end
+			end)
+
 			StatusIndicator.MouseButton1Click:Connect(function()
+				if justDragged then return end
 				state = not state
 				StatusIndicator.Text = state and "ON" or "OFF"
 				StatusIndicator.TextColor3 = state and Theme.Success or Theme.Alert
@@ -766,12 +831,13 @@ function ModernLib:CreateMain(hubTitle)
 
 		function Elements:Slider(sliderName, minVal, maxVal, defaultVal, callback)
 			local SliderFrame = Instance.new("Frame")
-			SliderFrame.Size = UDim2.new(1, -6, 0, 50)
+			SliderFrame.Size = UDim2.new(1, -6, 0, 54)
 			SliderFrame.BackgroundColor3 = Theme.Card
+			SliderFrame.Active = true
 			SliderFrame.Parent = Page
 
 			local cornerS = Instance.new("UICorner")
-			cornerS.CornerRadius = UDim.new(0, 8)
+			cornerS.CornerRadius = UDim.new(0, 10)
 			cornerS.Parent = SliderFrame
 
 			local currentVal = tonumber(SavedSettings[sliderName]) or defaultVal
@@ -779,7 +845,7 @@ function ModernLib:CreateMain(hubTitle)
 
 			local titleLbl = Instance.new("TextLabel")
 			titleLbl.Size = UDim2.new(0.65, 0, 0, 20)
-			titleLbl.Position = UDim2.new(0, 12, 0, 5)
+			titleLbl.Position = UDim2.new(0, 12, 0, 6)
 			titleLbl.BackgroundTransparency = 1
 			titleLbl.Font = Enum.Font.Gotham
 			titleLbl.Text = sliderName
@@ -790,7 +856,7 @@ function ModernLib:CreateMain(hubTitle)
 
 			local valLbl = Instance.new("TextLabel")
 			valLbl.Size = UDim2.new(0.3, 0, 0, 20)
-			valLbl.Position = UDim2.new(0.68, 0, 0, 5)
+			valLbl.Position = UDim2.new(0.68, 0, 0, 6)
 			valLbl.BackgroundTransparency = 1
 			valLbl.Font = Enum.Font.GothamBold
 			valLbl.Text = tostring(math.floor(currentVal))
@@ -800,8 +866,8 @@ function ModernLib:CreateMain(hubTitle)
 			valLbl.Parent = SliderFrame
 
 			local barBg = Instance.new("TextButton")
-			barBg.Size = UDim2.new(1, -24, 0, 8)
-			barBg.Position = UDim2.new(0, 12, 0, 32)
+			barBg.Size = UDim2.new(1, -24, 0, 10)
+			barBg.Position = UDim2.new(0, 12, 0, 34)
 			barBg.BackgroundColor3 = Theme.SideBar
 			barBg.Text = ""
 			barBg.Parent = SliderFrame
@@ -864,7 +930,7 @@ function ModernLib:CreateMain(hubTitle)
 
 		function Elements:Button(btnName, callback)
 			local Btn = Instance.new("TextButton")
-			Btn.Size = UDim2.new(1, -6, 0, 36)
+			Btn.Size = UDim2.new(1, -6, 0, currentProfile.IsPhone and 42 or 36)
 			Btn.BackgroundColor3 = Theme.Card
 			Btn.Font = Enum.Font.GothamSemibold
 			Btn.Text = btnName
@@ -873,23 +939,36 @@ function ModernLib:CreateMain(hubTitle)
 			Btn.Parent = Page
 
 			local c = Instance.new("UICorner")
-			c.CornerRadius = UDim.new(0, 8)
+			c.CornerRadius = UDim.new(0, 10)
 			c.Parent = Btn
 
-			Btn.MouseButton1Click:Connect(callback)
+			local justDragged = false
+			EnableDrag(Btn, Btn, function(dragging)
+				if not dragging then
+					justDragged = true
+					task.delay(0.05, function() justDragged = false end)
+				end
+			end)
+
+			Btn.MouseButton1Click:Connect(function()
+				if justDragged then return end
+				callback()
+			end)
 			RegisterAccentObject(Btn, "TextColor3")
 		end
 
 		function Elements:Label(textString)
 			local Lbl = Instance.new("TextLabel")
-			Lbl.Size = UDim2.new(1, -6, 0, 24)
+			Lbl.Size = UDim2.new(1, -6, 0, 26)
 			Lbl.BackgroundTransparency = 1
 			Lbl.Font = Enum.Font.GothamBold
 			Lbl.Text = textString
 			Lbl.TextColor3 = Theme.MutedText
 			Lbl.TextSize = 12
 			Lbl.TextXAlignment = Enum.TextXAlignment.Left
+			Lbl.Active = true
 			Lbl.Parent = Page
+			EnableDrag(Lbl, Lbl)
 			return Lbl
 		end
 
@@ -911,8 +990,12 @@ function ModernLib:CreateMain(hubTitle)
 			StartCycleAccent("Midnight Violet")
 		elseif themeName == "Emerald Pulse" then
 			StartCycleAccent("Emerald Pulse")
+		elseif themeName == "Void Matrix" then
+			StartCycleAccent("Void Matrix")
+		elseif themeName == "Aurora Borealis" then
+			StartCycleAccent("Aurora Borealis")
 		else
-			ApplySolidAccent(ACCENT_PALETTE[themeName] or Color3.fromRGB(0, 200, 255))
+			ApplySolidAccent(ACCENT_PALETTE[themeName] or Color3.fromRGB(0, 210, 255))
 		end
 	end
 
@@ -921,24 +1004,24 @@ function ModernLib:CreateMain(hubTitle)
 		SaveSettings()
 
 		if styleName == "Transparent" then
-			MainFrame.BackgroundTransparency = 0.45
-			SideBar.BackgroundTransparency = 0.55
-			TopBar.BackgroundTransparency = 0.5
-			MainStroke.Thickness = 1.5
+			MainFrame.BackgroundTransparency = 0.42
+			SideBar.BackgroundTransparency = 0.52
+			TopBar.BackgroundTransparency = 0.48
+			MainStroke.Thickness = 1.6
 		elseif styleName == "Glossy" then
-			MainFrame.BackgroundTransparency = 0.2
-			MainFrame.BackgroundColor3 = Color3.fromRGB(28, 32, 48)
-			SideBar.BackgroundTransparency = 0.35
-			TopBar.BackgroundTransparency = 0.3
+			MainFrame.BackgroundTransparency = 0.18
+			MainFrame.BackgroundColor3 = Color3.fromRGB(26, 31, 48)
+			SideBar.BackgroundTransparency = 0.32
+			TopBar.BackgroundTransparency = 0.28
 			MainStroke.Thickness = 2.5
 		elseif styleName == "OLED Dark" then
 			MainFrame.BackgroundTransparency = 0
-			MainFrame.BackgroundColor3 = Color3.fromRGB(6, 7, 12)
+			MainFrame.BackgroundColor3 = Color3.fromRGB(5, 6, 11)
 			SideBar.BackgroundTransparency = 0
-			SideBar.BackgroundColor3 = Color3.fromRGB(3, 4, 8)
+			SideBar.BackgroundColor3 = Color3.fromRGB(2, 3, 7)
 			TopBar.BackgroundTransparency = 0
-			TopBar.BackgroundColor3 = Color3.fromRGB(3, 4, 8)
-			MainStroke.Thickness = 1.6
+			TopBar.BackgroundColor3 = Color3.fromRGB(2, 3, 7)
+			MainStroke.Thickness = 1.8
 		else
 			MainFrame.BackgroundTransparency = 0
 			MainFrame.BackgroundColor3 = Theme.Background
@@ -946,7 +1029,7 @@ function ModernLib:CreateMain(hubTitle)
 			SideBar.BackgroundColor3 = Theme.SideBar
 			TopBar.BackgroundTransparency = 0
 			TopBar.BackgroundColor3 = Theme.SideBar
-			MainStroke.Thickness = 1.6
+			MainStroke.Thickness = 1.8
 		end
 	end
 
@@ -971,7 +1054,7 @@ local Scripts = Library:Tab("Scripts")
 local Credits = Library:Tab("Credits")
 
 -- Themes Tab
-Themes:Label("--- Classic & Accent Themes ---")
+Themes:Label("--- Classic & Signature Accents ---")
 Themes:Button("Ethereal Blue Accent", function() Library:SetTheme("Ethereal Blue") end)
 Themes:Button("Light Blue Accent", function() Library:SetTheme("Light Blue") end)
 Themes:Button("Lime Accent", function() Library:SetTheme("Lime") end)
@@ -980,13 +1063,18 @@ Themes:Button("Red Accent", function() Library:SetTheme("Red") end)
 Themes:Button("Orange Accent", function() Library:SetTheme("Orange") end)
 Themes:Button("Sunset Amber Accent", function() Library:SetTheme("Sunset Amber") end)
 Themes:Button("Arctic Frost Accent", function() Library:SetTheme("Arctic Frost") end)
+Themes:Button("Solar Flare Accent", function() Library:SetTheme("Solar Flare") end)
+Themes:Button("Sakura Blossom Accent", function() Library:SetTheme("Sakura Blossom") end)
+Themes:Button("Crimson Eclipse Accent", function() Library:SetTheme("Crimson Eclipse") end)
 
-Themes:Label("--- Dynamic & Animated Cycles ---")
+Themes:Label("--- Animated Cycles ---")
 Themes:Button("✨ Ethereal Breathing Cycle", function() Library:SetTheme("Ethereal Cycle") end)
 Themes:Button("🌈 Active Rainbow Cycle", function() Library:SetTheme("Rainbow") end)
 Themes:Button("⚡ Cyber Neon Cycle", function() Library:SetTheme("Cyber Neon") end)
 Themes:Button("🔮 Midnight Violet Cycle", function() Library:SetTheme("Midnight Violet") end)
 Themes:Button("🌿 Emerald Pulse Cycle", function() Library:SetTheme("Emerald Pulse") end)
+Themes:Button("🟢 Void Matrix Cycle", function() Library:SetTheme("Void Matrix") end)
+Themes:Button("🌌 Aurora Borealis Cycle", function() Library:SetTheme("Aurora Borealis") end)
 
 Themes:Label("--- Surface & Transparency Styles ---")
 Themes:Button("Default Opaque Style", function() Library:SetStyle("Default") end)
@@ -1018,19 +1106,30 @@ local drinkTier = {
 	{req = 0, name = "Starter Drink"}
 }
 
-local function RunAutoEquipEngine()
+local function FindBestDrinkName()
 	local stats = player:FindFirstChild("leaderstats")
 	local burpPoints = stats and stats:FindFirstChild("Burp points") and stats["Burp points"].Value or 0
 	local bp = player:FindFirstChild("Backpack")
-	local char = player.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-
-	if not bp or not hum then return end
 
 	for _, drink in ipairs(drinkTier) do
-		if burpPoints >= drink.req or bp:FindFirstChild(drink.name) then
-			local target = bp:FindFirstChild(drink.name)
-			if target then
+		if burpPoints >= drink.req or (bp and bp:FindFirstChild(drink.name)) then
+			return drink.name
+		end
+	end
+	return "Starter Drink"
+end
+
+local function RunAutoEquipEngine()
+	local bp = player:FindFirstChild("Backpack")
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not bp or not hum then return end
+
+	local bestName = FindBestDrinkName()
+	for _, drink in ipairs(drinkTier) do
+		local target = bp:FindFirstChild(drink.name) or (char and char:FindFirstChild(drink.name))
+		if target and (drink.name == bestName or bp:FindFirstChild(bestName) == nil) then
+			if target.Parent == bp then
 				hum:EquipTool(target)
 			end
 			break
@@ -1038,8 +1137,67 @@ local function RunAutoEquipEngine()
 	end
 end
 
+-- GiveTool: recovers/clones or equips player's drink tool & allows dropping after Roblox tool changes
+local function GiveDrinkTool()
+	local bp = player:FindFirstChild("Backpack")
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not bp then return end
+
+	local targetName = FindBestDrinkName()
+	local existing = bp:FindFirstChild(targetName) or (char and char:FindFirstChild(targetName))
+
+	if not existing then
+		local searchRoots = {ReplicatedStorage, StarterPack, Lighting, workspace}
+		for _, root in ipairs(searchRoots) do
+			pcall(function()
+				for _, obj in ipairs(root:GetDescendants()) do
+					if obj:IsA("Tool") and (obj.Name == targetName or obj.Name:lower():find("drink") or obj.Name:lower():find("juice") or obj.Name:lower():find("soda") or obj.Name:lower():find("fizz")) then
+						local clone = obj:Clone()
+						clone.Parent = bp
+						existing = clone
+						break
+					end
+				end
+			end)
+			if existing then break end
+		end
+	end
+
+	if existing and existing:IsA("Tool") then
+		existing.Parent = bp
+		if hum then
+			hum:EquipTool(existing)
+		end
+		-- Ensure drop works cleanly if supported by tool/client
+		pcall(function()
+			existing.CanBeDropped = true
+		end)
+	else
+		RunAutoEquipEngine()
+		pcall(function()
+			ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(targetName)
+		end)
+	end
+end
+
 pcall(function()
 	loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/78b69f79b7fa24fd0d20faa46c5cf85f/raw/2bc6ab144c95e2463d72060f2936befae2c5ccf1/Modern%2520Equip.lua"))()
+end)
+
+AutoFarm:Button("GiveTool (Get & Drop Drink)", function()
+	GiveDrinkTool()
+	local char = player.Character
+	if char then
+		for _, item in ipairs(char:GetChildren()) do
+			if item:IsA("Tool") then
+				pcall(function()
+					item.CanBeDropped = true
+					item.Parent = workspace
+				end)
+			end
+		end
+	end
 end)
 
 AutoFarm:Toggle("Auto Prestige", function(state)
@@ -1122,6 +1280,7 @@ end)
 
 -- LocalPlayer Tab
 local customWalkSpeed = 459
+local flySpeed = 60
 
 LocalPlayer:Button("Fps-Unlocker", function()
 	if setfpscap then
@@ -1141,6 +1300,41 @@ LocalPlayer:Toggle("WalkSpeed", function(state)
 			hum.WalkSpeed = customWalkSpeed
 		end
 		task.wait()
+	end
+end)
+
+LocalPlayer:Slider("Fly Speed", 16, 200, 60, function(val)
+	flySpeed = val
+end)
+
+LocalPlayer:Toggle("Fly", function(state)
+	getgenv().flyEnabled = state
+	if getgenv().flyConn then
+		getgenv().flyConn:Disconnect()
+		getgenv().flyConn = nil
+	end
+	if state then
+		getgenv().flyConn = RunService.RenderStepped:Connect(function(dt)
+			if not getgenv().flyEnabled then return end
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			local cam = workspace.CurrentCamera
+			if hrp and hum and cam then
+				hum.PlatformStand = true
+				local moveDir = hum.MoveDirection
+				local upDown = 0
+				if UserInputService:IsKeyDown(Enum.KeyCode.Space) then upDown += 1 end
+				if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then upDown -= 1 end
+				local vel = (cam.CFrame.LookVector * moveDir.Z * -1 + cam.CFrame.RightVector * moveDir.X) * flySpeed
+				if moveDir.Magnitude < 0.05 then vel = Vector3.zero end
+				vel += Vector3.new(0, upDown * flySpeed, 0)
+				hrp.AssemblyLinearVelocity = vel
+			end
+		end)
+	else
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum then hum.PlatformStand = false end
 	end
 end)
 
@@ -1215,6 +1409,21 @@ LocalPlayer:Button("Rejoin Current Server", function()
 	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
 end)
 
+LocalPlayer:Button("Server Hop", function()
+	pcall(function()
+		local req = game:HttpGet(string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=25", game.PlaceId))
+		local data = HttpService:JSONDecode(req)
+		if data and type(data.data) == "table" then
+			for _, srv in ipairs(data.data) do
+				if srv.id ~= game.JobId and srv.playing < srv.maxPlayers then
+					TeleportService:TeleportToPlaceInstance(game.PlaceId, srv.id, player)
+					break
+				end
+			end
+		end
+	end)
+end)
+
 LocalPlayer:Toggle("Night", function(state)
 	Lighting.ClockTime = state and 0 or 14
 end)
@@ -1271,6 +1480,14 @@ local function tweenHRP(targetCFrame)
 		TweenService:Create(hrp, TweenInfo.new(0.2, Enum.EasingStyle.Linear), {CFrame = targetCFrame}):Play()
 	end
 end
+
+Teleport:Button("Copy Current CFrame", function()
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if hrp and setclipboard then
+		local pos = hrp.Position
+		setclipboard(string.format("CFrame.new(%.2f, %.2f, %.2f)", pos.X, pos.Y, pos.Z))
+	end
+end)
 
 Teleport:Button("Safe Zone", function() tweenHRP(CFrame.new(-46, 48, -15)) end)
 Teleport:Button("Pet Shop", function() tweenHRP(CFrame.new(311, 52, 103)) end)
@@ -1362,5 +1579,5 @@ end)
 
 -- Credits Tab
 Credits:Label("Avery Hub V3 | DrinkHax")
-Credits:Label("Modernized UI & Theme Engine")
+Credits:Label("Phone-Scaled • Draggable UI • GiveTool")
 Credits:Label("Developed by Avery")
