@@ -8,6 +8,7 @@ local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 local GuiService = game:GetService("GuiService")
+local VirtualInputManager = pcall(function() return game:GetService("VirtualInputManager") end) and game:GetService("VirtualInputManager") or nil
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -98,9 +99,10 @@ local function ComputeResponsiveScale(baseWidth, baseHeight, isIntro)
 	local baseRef = isIntro and 620 or (profile.IsPhone and 520 or 700)
 	local ratioScale = math.clamp(minDim / baseRef, 0.78, 1.2)
 	local deviceBoost = profile.IsPhone and 1.24 or (profile.IsTouch and 1.12 or 1.0)
+	local userMult = (not isIntro and SavedSettings["CustomUIScale"]) and (tonumber(SavedSettings["CustomUIScale"]) / 100) or 1.0
 
-	local targetW = baseWidth * ratioScale * deviceBoost
-	local targetH = baseHeight * ratioScale * deviceBoost
+	local targetW = baseWidth * ratioScale * deviceBoost * userMult
+	local targetH = baseHeight * ratioScale * deviceBoost * userMult
 
 	local maxW = vp.X * (profile.IsPhone and 0.96 or (isIntro and 0.9 or 0.94))
 	local maxH = vp.Y * (profile.IsPhone and 0.92 or (isIntro and 0.84 or 0.9))
@@ -116,7 +118,7 @@ local function ComputeResponsiveScale(baseWidth, baseHeight, isIntro)
 		targetH *= shrink
 	end
 
-	return UDim2.fromOffset(math.floor(targetW), math.floor(targetH)), math.clamp(ratioScale * deviceBoost, 0.78, 1.38), profile
+	return UDim2.fromOffset(math.floor(targetW), math.floor(targetH)), math.clamp(ratioScale * deviceBoost * userMult, 0.7, 1.45), profile
 end
 
 local function isBanned(userId, banlist)
@@ -358,7 +360,9 @@ task.wait(0.45)
 introGui:Destroy()
 
 -- Helper to make any GuiObject draggable without blocking normal clicks
-local function EnableDrag(handleObj, moveTarget, onDragStateChange)
+local lockDragging = (SavedSettings["LockDragging"] == true)
+
+local function EnableDrag(handleObj, moveTarget, onDragStateChange, ignoreLock)
 	moveTarget = moveTarget or handleObj
 	local activeInput = nil
 	local dragStart = nil
@@ -366,6 +370,7 @@ local function EnableDrag(handleObj, moveTarget, onDragStateChange)
 	local moved = false
 
 	handleObj.InputBegan:Connect(function(input)
+		if lockDragging and not ignoreLock then return end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			activeInput = input
 			dragStart = input.Position
@@ -376,6 +381,7 @@ local function EnableDrag(handleObj, moveTarget, onDragStateChange)
 
 	UserInputService.InputChanged:Connect(function(input)
 		if activeInput and input == activeInput and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			if lockDragging and not ignoreLock then return end
 			local delta = input.Position - dragStart
 			if delta.Magnitude > 5 then
 				if not moved then
@@ -440,12 +446,13 @@ function ModernLib:CreateMain(hubTitle)
 	MainScale.Parent = MainFrame
 
 	local MainCorner = Instance.new("UICorner")
-	MainCorner.CornerRadius = UDim.new(0, 16)
+	MainCorner.CornerRadius = UDim.new(0, tonumber(SavedSettings["CornerRadius"]) or 16)
 	MainCorner.Parent = MainFrame
 
 	local MainStroke = Instance.new("UIStroke")
 	MainStroke.Color = Theme.Accent
-	MainStroke.Thickness = 1.8
+	MainStroke.Thickness = tonumber(SavedSettings["BorderThickness"]) or 1.8
+	MainStroke.Enabled = (SavedSettings["BorderGlowEnabled"] ~= false)
 	MainStroke.Parent = MainFrame
 
 	-- Top Header Bar
@@ -458,7 +465,7 @@ function ModernLib:CreateMain(hubTitle)
 	TopBar.Parent = MainFrame
 
 	local TopCorner = Instance.new("UICorner")
-	TopCorner.CornerRadius = UDim.new(0, 16)
+	TopCorner.CornerRadius = UDim.new(0, tonumber(SavedSettings["CornerRadius"]) or 16)
 	TopCorner.Parent = TopBar
 
 	local AccentStrip = Instance.new("Frame")
@@ -522,7 +529,7 @@ function ModernLib:CreateMain(hubTitle)
 	CloseBtn.ImageColor3 = Theme.Alert
 	CloseBtn.Parent = TopBar
 
-	-- Floating Minimize Pill / Button
+	-- Floating Minimize Button
 	local MinimizeBtn = Instance.new("TextButton")
 	MinimizeBtn.Name = "MinimizeButton"
 	MinimizeBtn.Size = UDim2.fromOffset(62, 62)
@@ -552,11 +559,10 @@ function ModernLib:CreateMain(hubTitle)
 			minJustDragged = true
 			task.delay(0.05, function() minJustDragged = false end)
 		end
-	end)
+	end, true)
 
-	-- Make MainFrame itself draggable as well as TopBar
 	EnableDrag(MainFrame, MainFrame)
-	EnableDrag(TopBar, MainFrame)
+	EnableDrag(TopBar, MainFrame, nil, true)
 
 	CloseBtn.MouseButton1Click:Connect(function()
 		MainFrame.Visible = false
@@ -582,12 +588,15 @@ function ModernLib:CreateMain(hubTitle)
 			getgenv().equip = false
 			getgenv().collectGems = false
 			getgenv().autodrink = false
+			getgenv().autodrinkBest = false
+			getgenv().autoDropDrink = false
 			getgenv().equippickaxe = false
 			getgenv().minegems = false
 			getgenv().speedHack = false
 			getgenv().infJump = false
 			getgenv().noclip = false
 			getgenv().flyEnabled = false
+			getgenv().walkOnWater = false
 			ScreenGui:Destroy()
 		end
 	end)
@@ -603,7 +612,7 @@ function ModernLib:CreateMain(hubTitle)
 	SideBar.Parent = MainFrame
 
 	local SideCorner = Instance.new("UICorner")
-	SideCorner.CornerRadius = UDim.new(0, 12)
+	SideCorner.CornerRadius = UDim.new(0, math.max(6, (tonumber(SavedSettings["CornerRadius"]) or 16) - 4))
 	SideCorner.Parent = SideBar
 
 	local SidePadding = Instance.new("UIPadding")
@@ -630,7 +639,8 @@ function ModernLib:CreateMain(hubTitle)
 		MainFrame.Size = newSize
 		MainScale.Scale = newScale
 
-		local sideW = prof.IsPhone and 108 or (prof.IsCompact and 122 or 146)
+		local compactSide = (SavedSettings["CompactSidebar"] == true)
+		local sideW = compactSide and 94 or (prof.IsPhone and 108 or (prof.IsCompact and 122 or 146))
 		SideBar.Size = UDim2.new(0, sideW, 1, -62)
 		Container.Size = UDim2.new(1, -(sideW + 26), 1, -62)
 		Container.Position = UDim2.new(0, sideW + 16, 0, 54)
@@ -711,7 +721,16 @@ function ModernLib:CreateMain(hubTitle)
 		end)
 	end
 
-	local Tabs = { ActivePage = nil, TabButtons = {} }
+	local Tabs = {
+		ActivePage = nil,
+		TabButtons = {},
+		RefreshLayout = RefreshMainLayout,
+		MainFrame = MainFrame,
+		MainCorner = MainCorner,
+		TopCorner = TopCorner,
+		SideCorner = SideCorner,
+		MainStroke = MainStroke
+	}
 
 	function Tabs:Tab(tabName)
 		local TabBtn = Instance.new("TextButton")
@@ -829,7 +848,7 @@ function ModernLib:CreateMain(hubTitle)
 			end)
 		end
 
-		function Elements:Slider(sliderName, minVal, maxVal, defaultVal, callback)
+		function Elements:Slider(sliderName, minVal, maxVal, defaultVal, callback, decimals)
 			local SliderFrame = Instance.new("Frame")
 			SliderFrame.Size = UDim2.new(1, -6, 0, 54)
 			SliderFrame.BackgroundColor3 = Theme.Card
@@ -840,8 +859,16 @@ function ModernLib:CreateMain(hubTitle)
 			cornerS.CornerRadius = UDim.new(0, 10)
 			cornerS.Parent = SliderFrame
 
+			local mult = decimals and (10 ^ decimals) or 1
 			local currentVal = tonumber(SavedSettings[sliderName]) or defaultVal
 			currentVal = math.clamp(currentVal, minVal, maxVal)
+
+			local function formatVal(v)
+				if decimals and decimals > 0 then
+					return string.format("%." .. decimals .. "f", v)
+				end
+				return tostring(math.floor(v))
+			end
 
 			local titleLbl = Instance.new("TextLabel")
 			titleLbl.Size = UDim2.new(0.65, 0, 0, 20)
@@ -859,7 +886,7 @@ function ModernLib:CreateMain(hubTitle)
 			valLbl.Position = UDim2.new(0.68, 0, 0, 6)
 			valLbl.BackgroundTransparency = 1
 			valLbl.Font = Enum.Font.GothamBold
-			valLbl.Text = tostring(math.floor(currentVal))
+			valLbl.Text = formatVal(currentVal)
 			valLbl.TextColor3 = Theme.Accent
 			valLbl.TextSize = 13
 			valLbl.TextXAlignment = Enum.TextXAlignment.Right
@@ -877,7 +904,7 @@ function ModernLib:CreateMain(hubTitle)
 			barCorner.Parent = barBg
 
 			local fill = Instance.new("Frame")
-			local pct = (currentVal - minVal) / math.max(1, (maxVal - minVal))
+			local pct = (currentVal - minVal) / math.max(0.0001, (maxVal - minVal))
 			fill.Size = UDim2.new(pct, 0, 1, 0)
 			fill.BackgroundColor3 = Theme.Accent
 			fill.BorderSizePixel = 0
@@ -893,10 +920,11 @@ function ModernLib:CreateMain(hubTitle)
 			local sliding = false
 			local function updateFromInput(input)
 				local relX = math.clamp((input.Position.X - barBg.AbsolutePosition.X) / math.max(1, barBg.AbsoluteSize.X), 0, 1)
-				local newVal = math.floor(minVal + (maxVal - minVal) * relX)
+				local rawVal = minVal + (maxVal - minVal) * relX
+				local newVal = math.floor(rawVal * mult + 0.5) / mult
 				currentVal = newVal
 				fill.Size = UDim2.new(relX, 0, 1, 0)
-				valLbl.Text = tostring(newVal)
+				valLbl.Text = formatVal(newVal)
 				SavedSettings[sliderName] = newVal
 				SaveSettings()
 				if callback then
@@ -952,9 +980,10 @@ function ModernLib:CreateMain(hubTitle)
 
 			Btn.MouseButton1Click:Connect(function()
 				if justDragged then return end
-				callback()
+				callback(Btn)
 			end)
 			RegisterAccentObject(Btn, "TextColor3")
+			return Btn
 		end
 
 		function Elements:Label(textString)
@@ -1007,7 +1036,7 @@ function ModernLib:CreateMain(hubTitle)
 			MainFrame.BackgroundTransparency = 0.42
 			SideBar.BackgroundTransparency = 0.52
 			TopBar.BackgroundTransparency = 0.48
-			MainStroke.Thickness = 1.6
+			MainStroke.Thickness = tonumber(SavedSettings["BorderThickness"]) or 1.8
 		elseif styleName == "Glossy" then
 			MainFrame.BackgroundTransparency = 0.18
 			MainFrame.BackgroundColor3 = Color3.fromRGB(26, 31, 48)
@@ -1021,7 +1050,7 @@ function ModernLib:CreateMain(hubTitle)
 			SideBar.BackgroundColor3 = Color3.fromRGB(2, 3, 7)
 			TopBar.BackgroundTransparency = 0
 			TopBar.BackgroundColor3 = Color3.fromRGB(2, 3, 7)
-			MainStroke.Thickness = 1.8
+			MainStroke.Thickness = tonumber(SavedSettings["BorderThickness"]) or 1.8
 		else
 			MainFrame.BackgroundTransparency = 0
 			MainFrame.BackgroundColor3 = Theme.Background
@@ -1029,7 +1058,7 @@ function ModernLib:CreateMain(hubTitle)
 			SideBar.BackgroundColor3 = Theme.SideBar
 			TopBar.BackgroundTransparency = 0
 			TopBar.BackgroundColor3 = Theme.SideBar
-			MainStroke.Thickness = 1.8
+			MainStroke.Thickness = tonumber(SavedSettings["BorderThickness"]) or 1.8
 		end
 	end
 
@@ -1083,7 +1112,34 @@ Themes:Button("Transparent Style", function() Library:SetStyle("Transparent") en
 Themes:Button("Glossy Glass Style", function() Library:SetStyle("Glossy") end)
 
 -- GUI Options Tab
-GUIOptions:Label("--- Interface Controls ---")
+GUIOptions:Label("--- Layout & Scale ---")
+GUIOptions:Slider("CustomUIScale", 70, 145, 100, function()
+	Library.RefreshLayout()
+end)
+GUIOptions:Slider("CornerRadius", 0, 24, 16, function(val)
+	Library.MainCorner.CornerRadius = UDim.new(0, val)
+	Library.TopCorner.CornerRadius = UDim.new(0, val)
+	Library.SideCorner.CornerRadius = UDim.new(0, math.max(4, val - 4))
+end)
+GUIOptions:Slider("BorderThickness", 0, 4, 2, function(val)
+	Library.MainStroke.Thickness = val
+end)
+GUIOptions:Toggle("BorderGlowEnabled", function(state)
+	Library.MainStroke.Enabled = state
+end)
+GUIOptions:Toggle("CompactSidebar", function()
+	Library.RefreshLayout()
+end)
+
+GUIOptions:Label("--- Drag & Window Controls ---")
+GUIOptions:Toggle("LockDragging", function(state)
+	lockDragging = state
+end)
+GUIOptions:Button("Center Hub Window", function()
+	TweenService:Create(Library.MainFrame, TweenInfo.new(0.22, Enum.EasingStyle.Quad), {
+		Position = UDim2.fromScale(0.5, 0.5)
+	}):Play()
+end)
 GUIOptions:Button("Hide UI (Shortcut: LeftAlt)", function()
 	local sg = playerGui:FindFirstChild("AveryHubUI") or (game:GetService("CoreGui")):FindFirstChild("AveryHubUI")
 	if sg then sg.Enabled = false end
@@ -1091,11 +1147,13 @@ end)
 GUIOptions:Button("Reset Saved Settings File", function()
 	table.clear(SavedSettings)
 	SaveSettings()
+	lockDragging = false
 	Library:SetTheme("Ethereal Blue")
 	Library:SetStyle("Default")
+	Library.RefreshLayout()
 end)
 
--- AutoDrink Tab
+-- AutoDrink Tab & GiveTool System
 local drinkTier = {
 	{req = 2000000, name = "Garlic Juice"}, {req = 800000, name = "Thunder Fizz"},
 	{req = 250000, name = "Omega Burp Juice"}, {req = 90000, name = "Atomic Drink"},
@@ -1137,47 +1195,127 @@ local function RunAutoEquipEngine()
 	end
 end
 
--- GiveTool: recovers/clones or equips player's drink tool & allows dropping after Roblox tool changes
-local function GiveDrinkTool()
-	local bp = player:FindFirstChild("Backpack")
+local selectedRecipient = nil -- nil = Nearest Player
+
+local function GetNearestPlayer()
+	local myHrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not myHrp then return nil end
+
+	local nearest, bestDist = nil, math.huge
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= player and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+			local d = (plr.Character.HumanoidRootPart.Position - myHrp.Position).Magnitude
+			if d < bestDist then
+				bestDist = d
+				nearest = plr
+			end
+		end
+	end
+	return nearest
+end
+
+local function GetCurrentDrinkTool()
 	local char = player.Character
+	local bp = player:FindFirstChild("Backpack")
+	if char then
+		for _, child in ipairs(char:GetChildren()) do
+			if child:IsA("Tool") and child.Name ~= "Pickaxe" then
+				return child
+			end
+		end
+	end
+	local bestName = FindBestDrinkName()
+	if bp then
+		local bestTool = bp:FindFirstChild(bestName)
+		if bestTool and bestTool:IsA("Tool") then
+			return bestTool
+		end
+		for _, child in ipairs(bp:GetChildren()) do
+			if child:IsA("Tool") and child.Name ~= "Pickaxe" then
+				return child
+			end
+		end
+	end
+	return nil
+end
+
+local function TriggerNativeDrop()
+	-- Simulates Backspace drop so Roblox server-replicated droppable tools drop properly
+	if VirtualInputManager then
+		pcall(function()
+			VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Backspace, false, game)
+			task.wait(0.05)
+			VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Backspace, false, game)
+		end)
+	end
+end
+
+local function GiveDrinkToOtherPlayer(targetPlr)
+	targetPlr = targetPlr or selectedRecipient or GetNearestPlayer()
+	local char = player.Character
+	local myHrp = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not bp then return end
+	local targetHrp = targetPlr and targetPlr.Character and targetPlr.Character:FindFirstChild("HumanoidRootPart")
 
-	local targetName = FindBestDrinkName()
-	local existing = bp:FindFirstChild(targetName) or (char and char:FindFirstChild(targetName))
+	if not myHrp or not hum then return end
 
-	if not existing then
-		local searchRoots = {ReplicatedStorage, StarterPack, Lighting, workspace}
-		for _, root in ipairs(searchRoots) do
+	local returnCFrame = myHrp.CFrame
+	local tool = GetCurrentDrinkTool()
+
+	if not tool then
+		RunAutoEquipEngine()
+		task.wait(0.15)
+		tool = GetCurrentDrinkTool()
+	end
+
+	-- Teleport right in front of recipient so dropped drink lands directly on them
+	if targetHrp then
+		myHrp.CFrame = targetHrp.CFrame * CFrame.new(0, 0.5, -2.2)
+		task.wait(0.12)
+	end
+
+	if tool and tool:IsA("Tool") then
+		pcall(function()
+			tool.CanBeDropped = true
+		end)
+		if tool.Parent ~= char then
+			hum:EquipTool(tool)
+			task.wait(0.12)
+		end
+
+		-- Attempt native Backspace drop first (server-recognized if CanBeDropped is enabled on server)
+		TriggerNativeDrop()
+		task.wait(0.12)
+
+		-- Fallback: move handle/tool near recipient if still equipped
+		if tool.Parent == char then
 			pcall(function()
-				for _, obj in ipairs(root:GetDescendants()) do
-					if obj:IsA("Tool") and (obj.Name == targetName or obj.Name:lower():find("drink") or obj.Name:lower():find("juice") or obj.Name:lower():find("soda") or obj.Name:lower():find("fizz")) then
-						local clone = obj:Clone()
-						clone.Parent = bp
-						existing = clone
-						break
-					end
+				tool.Parent = workspace
+				if tool:FindFirstChild("Handle") and targetHrp then
+					tool.Handle.CFrame = targetHrp.CFrame
 				end
 			end)
-			if existing then break end
 		end
 	end
 
-	if existing and existing:IsA("Tool") then
-		existing.Parent = bp
-		if hum then
-			hum:EquipTool(existing)
+	-- Check if game has any Gift/Give/Drop remote event in ReplicatedStorage
+	pcall(function()
+		local remotes = ReplicatedStorage:FindFirstChild("RemoteEvents")
+		if remotes then
+			for _, rem in ipairs(remotes:GetChildren()) do
+				if rem:IsA("RemoteEvent") then
+					local n = rem.Name:lower()
+					if n:find("give") or n:find("gift") or n:find("drop") or n:find("trade") then
+						rem:FireServer(targetPlr, tool and tool.Name or FindBestDrinkName())
+					end
+				end
+			end
 		end
-		-- Ensure drop works cleanly if supported by tool/client
-		pcall(function()
-			existing.CanBeDropped = true
-		end)
-	else
-		RunAutoEquipEngine()
-		pcall(function()
-			ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(targetName)
-		end)
+	end)
+
+	if targetHrp then
+		task.wait(0.25)
+		myHrp.CFrame = returnCFrame
 	end
 end
 
@@ -1185,18 +1323,99 @@ pcall(function()
 	loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/78b69f79b7fa24fd0d20faa46c5cf85f/raw/2bc6ab144c95e2463d72060f2936befae2c5ccf1/Modern%2520Equip.lua"))()
 end)
 
-AutoFarm:Button("GiveTool (Get & Drop Drink)", function()
-	GiveDrinkTool()
-	local char = player.Character
-	if char then
-		for _, item in ipairs(char:GetChildren()) do
-			if item:IsA("Tool") then
-				pcall(function()
-					item.CanBeDropped = true
-					item.Parent = workspace
-				end)
-			end
+AutoFarm:Label("--- Give Drink to Others ---")
+local targetBtn
+targetBtn = AutoFarm:Button("Target: Nearest Player", function()
+	local others = {}
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= player then
+			table.insert(others, plr)
 		end
+	end
+	if #others == 0 then
+		selectedRecipient = nil
+		targetBtn.Text = "Target: Nearest Player (Solo)"
+		return
+	end
+	if not selectedRecipient then
+		selectedRecipient = others[1]
+	else
+		local idx = table.find(others, selectedRecipient)
+		if not idx or idx >= #others then
+			selectedRecipient = nil
+		else
+			selectedRecipient = others[idx + 1]
+		end
+	end
+	targetBtn.Text = selectedRecipient and ("Target: " .. selectedRecipient.DisplayName .. " (@" .. selectedRecipient.Name .. ")") or "Target: Nearest Player"
+end)
+
+AutoFarm:Button("GiveTool (Give Drink to Target)", function()
+	GiveDrinkToOtherPlayer(selectedRecipient)
+end)
+
+AutoFarm:Button("Give Drink to Everyone (Server)", function()
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= player then
+			GiveDrinkToOtherPlayer(plr)
+			task.wait(0.35)
+		end
+	end
+end)
+
+AutoFarm:Label("--- AutoDrink & Farming ---")
+local drinkDelay = 2.34
+AutoFarm:Slider("Auto Drink Delay (s)", 0.1, 5.0, 2.34, function(val)
+	drinkDelay = val
+end, 2)
+
+AutoFarm:Toggle("Auto Drink", function(state)
+	getgenv().autodrink = state
+	while getgenv().autodrink do
+		for _, drink in ipairs(drinkTier) do
+			if not getgenv().autodrink then break end
+			pcall(function()
+				ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(drink.name)
+			end)
+		end
+		task.wait(drinkDelay)
+	end
+end)
+
+AutoFarm:Toggle("Auto Drink (Best Tier Only)", function(state)
+	getgenv().autodrinkBest = state
+	while getgenv().autodrinkBest do
+		local best = FindBestDrinkName()
+		pcall(function()
+			ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(best)
+		end)
+		task.wait(drinkDelay)
+	end
+end)
+
+AutoFarm:Toggle("Fast Drink", function(state)
+	if state then
+		pcall(function()
+			loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/v2.lua"))()
+		end)
+	end
+end)
+
+AutoFarm:Toggle("Auto Equip", function(state)
+	getgenv().equip = state
+	while getgenv().equip do
+		RunAutoEquipEngine()
+		task.wait(0.8)
+	end
+end)
+
+AutoFarm:Toggle("Auto Drop Drink Loop", function(state)
+	getgenv().autoDropDrink = state
+	while getgenv().autoDropDrink do
+		RunAutoEquipEngine()
+		task.wait(0.2)
+		TriggerNativeDrop()
+		task.wait(1.0)
 	end
 end)
 
@@ -1206,14 +1425,6 @@ AutoFarm:Toggle("Auto Prestige", function(state)
 		pcall(function()
 			ReplicatedStorage.RemoteEvents.PrestigeEvent:FireServer()
 		end)
-		task.wait(0.8)
-	end
-end)
-
-AutoFarm:Toggle("Auto Equip", function(state)
-	getgenv().equip = state
-	while getgenv().equip do
-		RunAutoEquipEngine()
 		task.wait(0.8)
 	end
 end)
@@ -1228,27 +1439,6 @@ AutoFarm:Toggle("Auto Collect Gem", function(state)
 			gem.CFrame = hrp.CFrame
 		end
 		task.wait(0.6)
-	end
-end)
-
-AutoFarm:Toggle("Auto Drink", function(state)
-	getgenv().autodrink = state
-	while getgenv().autodrink do
-		for _, drink in ipairs(drinkTier) do
-			if not getgenv().autodrink then break end
-			pcall(function()
-				ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(drink.name)
-			end)
-		end
-		task.wait(2.34)
-	end
-end)
-
-AutoFarm:Toggle("Fast Drink", function(state)
-	if state then
-		pcall(function()
-			loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/v2.lua"))()
-		end)
 	end
 end)
 
@@ -1303,6 +1493,70 @@ LocalPlayer:Toggle("WalkSpeed", function(state)
 	end
 end)
 
+LocalPlayer:Toggle("Walk on Water", function(state)
+	getgenv().walkOnWater = state
+	if getgenv().waterWalkConn then
+		getgenv().waterWalkConn:Disconnect()
+		getgenv().waterWalkConn = nil
+	end
+	if getgenv().waterPlatform then
+		getgenv().waterPlatform:Destroy()
+		getgenv().waterPlatform = nil
+	end
+
+	if state then
+		local plat = Instance.new("Part")
+		plat.Name = "AveryWaterPlatform"
+		plat.Size = Vector3.new(18, 1, 18)
+		plat.Anchored = true
+		plat.Transparency = 1
+		plat.CanCollide = false
+		plat.Parent = workspace
+		getgenv().waterPlatform = plat
+
+		local terrain = workspace:FindFirstChildOfClass("Terrain")
+		local rayParams = RaycastParams.new()
+		rayParams.FilterType = Enum.RaycastFilterType.Include
+		if terrain then
+			rayParams.FilterDescendantsInstances = {terrain}
+		end
+
+		getgenv().waterWalkConn = RunService.Heartbeat:Connect(function()
+			if not getgenv().walkOnWater or not plat.Parent then return end
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if not hrp or not hum then
+				plat.CanCollide = false
+				return
+			end
+
+			local hitWaterY = nil
+			if terrain then
+				local res = workspace:Raycast(hrp.Position + Vector3.new(0, 12, 0), Vector3.new(0, -35, 0), rayParams)
+				if res and res.Material == Enum.Material.Water then
+					hitWaterY = res.Position.Y
+				end
+			end
+
+			if hitWaterY then
+				local footOffset = (hum.HipHeight + (hrp.Size.Y * 0.5))
+				if hrp.Position.Y - footOffset <= hitWaterY + 1.2 then
+					plat.CanCollide = true
+					plat.CFrame = CFrame.new(hrp.Position.X, hitWaterY - 0.45, hrp.Position.Z)
+					if hrp.Position.Y - footOffset < hitWaterY - 0.1 then
+						hrp.CFrame = CFrame.new(hrp.Position.X, hitWaterY + footOffset + 0.15, hrp.Position.Z)
+					end
+				else
+					plat.CanCollide = false
+				end
+			else
+				plat.CanCollide = false
+			end
+		end)
+	end
+end)
+
 LocalPlayer:Slider("Fly Speed", 16, 200, 60, function(val)
 	flySpeed = val
 end)
@@ -1314,7 +1568,7 @@ LocalPlayer:Toggle("Fly", function(state)
 		getgenv().flyConn = nil
 	end
 	if state then
-		getgenv().flyConn = RunService.RenderStepped:Connect(function(dt)
+		getgenv().flyConn = RunService.RenderStepped:Connect(function()
 			if not getgenv().flyEnabled then return end
 			local char = player.Character
 			local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -1579,5 +1833,5 @@ end)
 
 -- Credits Tab
 Credits:Label("Avery Hub V3 | DrinkHax")
-Credits:Label("Phone-Scaled • Draggable UI • GiveTool")
+Credits:Label("Phone-Scaled • Draggable UI • GiveTool • WaterWalk")
 Credits:Label("Developed by Avery")
