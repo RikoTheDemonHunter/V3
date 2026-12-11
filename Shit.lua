@@ -722,21 +722,13 @@ AutoFarm:Toggle("Auto Collect Gem", function(state)
 	end
 end)
 
-local drinkDelay = 2.34
-AutoFarm:Slider("Auto Drink Delay (s)", 0.1, 5.0, 2.34, function(val)
-	drinkDelay = val
-end, 2)
-
 AutoFarm:Toggle("Auto Drink", function(state)
 	getgenv().autodrink = state
 	while getgenv().autodrink do
 		for _, drink in ipairs(drinkTier) do
-			if not getgenv().autodrink then break end
-			pcall(function()
-				ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(drink.name)
-			end)
+			ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(drink.name)
 		end
-		task.wait(drinkDelay)
+		task.wait(2.34)
 	end
 end)
 
@@ -745,18 +737,6 @@ AutoFarm:Toggle("Fast Drink", function(state)
 		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/v2.lua"))()
 	end
 end)
-
-AutoFarm:Toggle("Auto Drink (Best Tier Only)", function(state)
-	getgenv().autodrinkBest = state
-	while getgenv().autodrinkBest do
-		local best = FindBestDrinkName()
-		pcall(function()
-			ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(best)
-		end)
-		task.wait(drinkDelay)
-	end
-end)
-
 
 AutoFarm:Toggle("Auto Equip Pickaxe", function(state)
 	getgenv().equippickaxe = state
@@ -874,78 +854,6 @@ local function tweenHRP(targetCFrame)
 		TweenService:Create(hrp, TweenInfo.new(0.2, Enum.EasingStyle.Linear), {CFrame = targetCFrame}):Play()
 	end
 end
-
-LocalPlayer:Toggle("Noclip", function(state)
-	getgenv().noclip = state
-	if state then
-		if getgenv().noclipConn then getgenv().noclipConn:Disconnect() end
-		getgenv().noclipConn = RunService.Stepped:Connect(function()
-			if getgenv().noclip and player.Character then
-				for _, part in ipairs(player.Character:GetDescendants()) do
-					if part:IsA("BasePart") then
-						part.CanCollide = false
-					end
-				end
-			end
-		end)
-	else
-		if getgenv().noclipConn then
-			getgenv().noclipConn:Disconnect()
-			getgenv().noclipConn = nil
-		end
-	end
-end)
-
-LocalPlayer:Button("Rejoin Current Server", function()
-	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
-end)
-
-LocalPlayer:Button("Server Hop", function()
-	pcall(function()
-		local req = game:HttpGet(string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=25", game.PlaceId))
-		local data = HttpService:JSONDecode(req)
-		if data and type(data.data) == "table" then
-			for _, srv in ipairs(data.data) do
-				if srv.id ~= game.JobId and srv.playing < srv.maxPlayers then
-					TeleportService:TeleportToPlaceInstance(game.PlaceId, srv.id, player)
-					break
-				end
-			end
-		end
-	end)
-end)
-
-LocalPlayer:Toggle("Fly", function(state)
-	getgenv().flyEnabled = state
-	if getgenv().flyConn then
-		getgenv().flyConn:Disconnect()
-		getgenv().flyConn = nil
-	end
-	if state then
-		getgenv().flyConn = RunService.RenderStepped:Connect(function()
-			if not getgenv().flyEnabled then return end
-			local char = player.Character
-			local hrp = char and char:FindFirstChild("HumanoidRootPart")
-			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			local cam = workspace.CurrentCamera
-			if hrp and hum and cam then
-				hum.PlatformStand = true
-				local moveDir = hum.MoveDirection
-				local upDown = 0
-				if UserInputService:IsKeyDown(Enum.KeyCode.Space) then upDown += 1 end
-				if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then upDown -= 1 end
-				local vel = (cam.CFrame.LookVector * moveDir.Z * -1 + cam.CFrame.RightVector * moveDir.X) * flySpeed
-				if moveDir.Magnitude < 0.05 then vel = Vector3.zero end
-				vel += Vector3.new(0, upDown * flySpeed, 0)
-				hrp.AssemblyLinearVelocity = vel
-			end
-		end)
-	else
-		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if hum then hum.PlatformStand = false end
-	end
-end)
-
 
 Teleport:Button("Safe Zone", function() tweenHRP(CFrame.new(-46, 48, -15)) end)
 Teleport:Button("Pet Shop", function() tweenHRP(CFrame.new(311, 52, 103)) end)
