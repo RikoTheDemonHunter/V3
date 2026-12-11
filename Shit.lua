@@ -792,7 +792,7 @@ LocalPlayer:Button("Reset", function()
 end)
 
 local rejoinConn
-LocalPlayer:Toggle("Rejoin", function(state)
+LocalPlayer:Toggle("Auto Rejoin", function(state)
 	local TeleportService = game:GetService("TeleportService")
 	local GuiService = game:GetService("GuiService")
 	local Players = game:GetService("Players")
