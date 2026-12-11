@@ -53,6 +53,23 @@ local function FormatNumber(n)
 	return formatted
 end
 
+-- Replace the placeholder asset IDs below with your uploaded Roblox decal/image IDs (e.g. "rbxassetid://1234567890")
+local PIC_PRESETS = {
+	["None (Solid Color)"] = "",
+	["Pic 1: biii.png"] = "rbxassetid://0",
+	["Pic 2: HEY.jpeg"] = "rbxassetid://0",
+	["Pic 3: 15.jpeg"] = "rbxassetid://0"
+}
+
+local SOLID_BG_PRESETS = {
+	["Obsidian Navy"] = Color3.fromRGB(11, 13, 22),
+	["Midnight Slate"] = Color3.fromRGB(16, 20, 30),
+	["Deep Plum"] = Color3.fromRGB(22, 12, 30),
+	["Forest Carbon"] = Color3.fromRGB(10, 22, 18),
+	["Crimson Vault"] = Color3.fromRGB(26, 11, 16),
+	["Pure Pitch"] = Color3.fromRGB(4, 5, 9)
+}
+
 local Theme = {
 	Background = Color3.fromRGB(11, 13, 22),
 	Card = Color3.fromRGB(20, 24, 38),
@@ -375,7 +392,7 @@ TweenService:Create(uiScale, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.Eas
 task.wait(0.45)
 introGui:Destroy()
 
--- Helper to make any GuiObject draggable without blocking normal clicks
+-- Drag Helper
 local lockDragging = false
 
 local function EnableDrag(handleObj, moveTarget, onDragStateChange, ignoreLock)
@@ -430,7 +447,7 @@ local function EnableDrag(handleObj, moveTarget, onDragStateChange, ignoreLock)
 	end
 end
 
--- Super Modern UI Library
+-- Super Modern UI Library with Picture & Solid Background Support
 local ModernLib = {}
 
 function ModernLib:CreateMain(hubTitle)
@@ -445,7 +462,7 @@ function ModernLib:CreateMain(hubTitle)
 		ScreenGui.Parent = playerGui
 	end
 
-	local initialSize, initialScale, currentProfile = ComputeResponsiveScale(650, 430, false)
+	local initialSize, initialScale, currentProfile = ComputeResponsiveScale(660, 440, false)
 
 	local MainFrame = Instance.new("Frame")
 	MainFrame.Name = "Main"
@@ -454,20 +471,44 @@ function ModernLib:CreateMain(hubTitle)
 	MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 	MainFrame.BackgroundColor3 = Theme.Background
 	MainFrame.BorderSizePixel = 0
+	MainFrame.ClipsDescendants = true
 	MainFrame.Active = true
 	MainFrame.Parent = ScreenGui
+
+	-- Optional Background Picture Layer behind UI content
+	local BgImage = Instance.new("ImageLabel")
+	BgImage.Name = "BackgroundPicture"
+	BgImage.Size = UDim2.fromScale(1, 1)
+	BgImage.Position = UDim2.fromScale(0, 0)
+	BgImage.BackgroundTransparency = 1
+	BgImage.Image = ""
+	BgImage.ImageTransparency = 0.65
+	BgImage.ScaleType = Enum.ScaleType.Crop
+	BgImage.ZIndex = 0
+	BgImage.Visible = false
+	BgImage.Parent = MainFrame
+
+	local BgTint = Instance.new("Frame")
+	BgTint.Name = "BackgroundTint"
+	BgTint.Size = UDim2.fromScale(1, 1)
+	BgTint.BackgroundColor3 = Theme.Background
+	BgTint.BackgroundTransparency = 0.45
+	BgTint.BorderSizePixel = 0
+	BgTint.ZIndex = 1
+	BgTint.Visible = false
+	BgTint.Parent = MainFrame
 
 	local MainScale = Instance.new("UIScale")
 	MainScale.Scale = initialScale
 	MainScale.Parent = MainFrame
 
 	local MainCorner = Instance.new("UICorner")
-	MainCorner.CornerRadius = UDim.new(0, tonumber(SavedSettings["CornerRadius"]) or 16)
+	MainCorner.CornerRadius = UDim.new(0, (autoSaveToggles and tonumber(SavedSettings["CornerRadius"])) or 16)
 	MainCorner.Parent = MainFrame
 
 	local MainStroke = Instance.new("UIStroke")
 	MainStroke.Color = Theme.Accent
-	MainStroke.Thickness = tonumber(SavedSettings["BorderThickness"]) or 1.8
+	MainStroke.Thickness = (autoSaveToggles and tonumber(SavedSettings["BorderThickness"])) or 1.8
 	MainStroke.Enabled = true
 	MainStroke.Parent = MainFrame
 
@@ -477,11 +518,12 @@ function ModernLib:CreateMain(hubTitle)
 	TopBar.Size = UDim2.new(1, 0, 0, 46)
 	TopBar.BackgroundColor3 = Theme.SideBar
 	TopBar.BorderSizePixel = 0
+	TopBar.ZIndex = 3
 	TopBar.Active = true
 	TopBar.Parent = MainFrame
 
 	local TopCorner = Instance.new("UICorner")
-	TopCorner.CornerRadius = UDim.new(0, tonumber(SavedSettings["CornerRadius"]) or 16)
+	TopCorner.CornerRadius = UDim.new(0, (autoSaveToggles and tonumber(SavedSettings["CornerRadius"])) or 16)
 	TopCorner.Parent = TopBar
 
 	local AccentStrip = Instance.new("Frame")
@@ -489,6 +531,7 @@ function ModernLib:CreateMain(hubTitle)
 	AccentStrip.Position = UDim2.new(0, 12, 1, -2)
 	AccentStrip.BackgroundColor3 = Theme.Accent
 	AccentStrip.BorderSizePixel = 0
+	AccentStrip.ZIndex = 4
 	AccentStrip.Parent = TopBar
 
 	local TitleLabel = Instance.new("TextLabel")
@@ -501,6 +544,7 @@ function ModernLib:CreateMain(hubTitle)
 	TitleLabel.TextSize = 15
 	TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
 	TitleLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	TitleLabel.ZIndex = 4
 	TitleLabel.Parent = TopBar
 
 	local MetaBadge = Instance.new("TextLabel")
@@ -512,7 +556,8 @@ function ModernLib:CreateMain(hubTitle)
 	MetaBadge.TextColor3 = Theme.MutedText
 	MetaBadge.TextXAlignment = Enum.TextXAlignment.Right
 	MetaBadge.TextTruncate = Enum.TextTruncate.AtEnd
-	MetaBadge.Text = currentProfile.Label .. " • " .. tostring(SavedSettings["ActiveTheme"] or "Ethereal Blue")
+	MetaBadge.ZIndex = 4
+	MetaBadge.Text = currentProfile.Label .. " • Ethereal Blue"
 	MetaBadge.Parent = TopBar
 
 	local ResetPosBtn = Instance.new("TextButton")
@@ -523,6 +568,7 @@ function ModernLib:CreateMain(hubTitle)
 	ResetPosBtn.Text = "⌖"
 	ResetPosBtn.TextColor3 = Theme.TextColor
 	ResetPosBtn.TextSize = 14
+	ResetPosBtn.ZIndex = 4
 	ResetPosBtn.Parent = TopBar
 
 	local ResetPosCorner = Instance.new("UICorner")
@@ -543,6 +589,7 @@ function ModernLib:CreateMain(hubTitle)
 	CloseBtn.ImageRectOffset = Vector2.new(284, 4)
 	CloseBtn.ImageRectSize = Vector2.new(24, 24)
 	CloseBtn.ImageColor3 = Theme.Alert
+	CloseBtn.ZIndex = 4
 	CloseBtn.Parent = TopBar
 
 	-- Floating Minimize Button
@@ -605,10 +652,11 @@ function ModernLib:CreateMain(hubTitle)
 	SideBar.ScrollBarThickness = 3
 	SideBar.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	SideBar.CanvasSize = UDim2.new(0, 0, 0, 0)
+	SideBar.ZIndex = 3
 	SideBar.Parent = MainFrame
 
 	local SideCorner = Instance.new("UICorner")
-	SideCorner.CornerRadius = UDim.new(0, math.max(6, (tonumber(SavedSettings["CornerRadius"]) or 16) - 4))
+	SideCorner.CornerRadius = UDim.new(0, math.max(6, ((autoSaveToggles and tonumber(SavedSettings["CornerRadius"])) or 16) - 4))
 	SideCorner.Parent = SideBar
 
 	local SidePadding = Instance.new("UIPadding")
@@ -626,14 +674,18 @@ function ModernLib:CreateMain(hubTitle)
 	Container.Size = UDim2.new(1, -172, 1, -62)
 	Container.Position = UDim2.new(0, 164, 0, 54)
 	Container.BackgroundTransparency = 1
+	Container.ZIndex = 3
 	Container.Parent = MainFrame
 
 	local compactSidebarState = false
 	local showPerfStats = false
+	local currentThemeName = "Ethereal Blue"
+	local usePictureBg = false
+	local currentPicAsset = ""
 
 	local function RefreshMainLayout()
 		if not MainFrame.Parent then return end
-		local newSize, newScale, prof = ComputeResponsiveScale(650, 430, false)
+		local newSize, newScale, prof = ComputeResponsiveScale(660, 440, false)
 		currentProfile = prof
 		MainFrame.Size = newSize
 		MainScale.Scale = newScale
@@ -644,7 +696,7 @@ function ModernLib:CreateMain(hubTitle)
 		Container.Position = UDim2.new(0, sideW + 16, 0, 54)
 		MetaBadge.Visible = not prof.IsPhone
 		if not showPerfStats then
-			MetaBadge.Text = prof.Label .. " • " .. tostring(SavedSettings["ActiveTheme"] or "Ethereal Blue")
+			MetaBadge.Text = prof.Label .. " • " .. currentThemeName
 		end
 	end
 
@@ -729,12 +781,52 @@ function ModernLib:CreateMain(hubTitle)
 		MainFrame = MainFrame,
 		TopBar = TopBar,
 		SideBar = SideBar,
+		BgImage = BgImage,
+		BgTint = BgTint,
 		MainCorner = MainCorner,
 		TopCorner = TopCorner,
 		SideCorner = SideCorner,
 		MainStroke = MainStroke,
 		MetaBadge = MetaBadge
 	}
+
+	function Tabs:SetSolidBackground(color3Val)
+		Theme.Background = color3Val
+		BgTint.BackgroundColor3 = color3Val
+		if not usePictureBg then
+			MainFrame.BackgroundColor3 = color3Val
+			BgImage.Visible = false
+			BgTint.Visible = false
+		else
+			BgTint.Visible = true
+		end
+	end
+
+	function Tabs:SetPictureBackground(assetId)
+		currentPicAsset = tostring(assetId or "")
+		if usePictureBg and currentPicAsset ~= "" then
+			BgImage.Image = currentPicAsset
+			BgImage.Visible = true
+			BgTint.Visible = true
+			MainFrame.BackgroundTransparency = 0.08
+		else
+			BgImage.Visible = false
+			BgTint.Visible = false
+		end
+	end
+
+	function Tabs:SetUsePictureMode(enabledPic)
+		usePictureBg = (enabledPic == true)
+		if usePictureBg and currentPicAsset ~= "" then
+			BgImage.Image = currentPicAsset
+			BgImage.Visible = true
+			BgTint.Visible = true
+		else
+			BgImage.Visible = false
+			BgTint.Visible = false
+			MainFrame.BackgroundColor3 = Theme.Background
+		end
+	end
 
 	function Tabs:ResetAllToggles()
 		for _, entry in ipairs(Tabs.AllToggles) do
@@ -752,6 +844,7 @@ function ModernLib:CreateMain(hubTitle)
 		TabBtn.TextColor3 = Theme.MutedText
 		TabBtn.TextSize = 13
 		TabBtn.Text = tabName
+		TabBtn.ZIndex = 4
 		TabBtn.Parent = SideBar
 
 		local tabCorner = Instance.new("UICorner")
@@ -765,6 +858,7 @@ function ModernLib:CreateMain(hubTitle)
 		Page.AutomaticCanvasSize = Enum.AutomaticSize.Y
 		Page.CanvasSize = UDim2.new(0, 0, 0, 0)
 		Page.Visible = false
+		Page.ZIndex = 3
 		Page.Parent = Container
 
 		local PageList = Instance.new("UIListLayout")
@@ -804,7 +898,9 @@ function ModernLib:CreateMain(hubTitle)
 			local ToggleFrame = Instance.new("Frame")
 			ToggleFrame.Size = UDim2.new(1, -6, 0, currentProfile.IsPhone and 44 or 38)
 			ToggleFrame.BackgroundColor3 = Theme.Card
+			ToggleFrame.BackgroundTransparency = 0.08
 			ToggleFrame.Active = true
+			ToggleFrame.ZIndex = 4
 			ToggleFrame.Parent = Page
 
 			local toggleCorner = Instance.new("UICorner")
@@ -821,6 +917,7 @@ function ModernLib:CreateMain(hubTitle)
 			lbl.TextSize = 14
 			lbl.TextXAlignment = Enum.TextXAlignment.Left
 			lbl.TextTruncate = Enum.TextTruncate.AtEnd
+			lbl.ZIndex = 5
 			lbl.Parent = ToggleFrame
 
 			local StatusIndicator = Instance.new("TextButton")
@@ -829,6 +926,7 @@ function ModernLib:CreateMain(hubTitle)
 			StatusIndicator.BackgroundColor3 = Theme.SideBar
 			StatusIndicator.Font = Enum.Font.GothamBold
 			StatusIndicator.TextSize = 11
+			StatusIndicator.ZIndex = 5
 			StatusIndicator.Parent = ToggleFrame
 
 			local statusCorner = Instance.new("UICorner")
@@ -898,7 +996,9 @@ function ModernLib:CreateMain(hubTitle)
 			local SliderFrame = Instance.new("Frame")
 			SliderFrame.Size = UDim2.new(1, -6, 0, 54)
 			SliderFrame.BackgroundColor3 = Theme.Card
+			SliderFrame.BackgroundTransparency = 0.08
 			SliderFrame.Active = true
+			SliderFrame.ZIndex = 4
 			SliderFrame.Parent = Page
 
 			local cornerS = Instance.new("UICorner")
@@ -925,6 +1025,7 @@ function ModernLib:CreateMain(hubTitle)
 			titleLbl.TextColor3 = Theme.TextColor
 			titleLbl.TextSize = 13
 			titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+			titleLbl.ZIndex = 5
 			titleLbl.Parent = SliderFrame
 
 			local valLbl = Instance.new("TextLabel")
@@ -936,6 +1037,7 @@ function ModernLib:CreateMain(hubTitle)
 			valLbl.TextColor3 = Theme.Accent
 			valLbl.TextSize = 13
 			valLbl.TextXAlignment = Enum.TextXAlignment.Right
+			valLbl.ZIndex = 5
 			valLbl.Parent = SliderFrame
 
 			local barBg = Instance.new("TextButton")
@@ -943,6 +1045,7 @@ function ModernLib:CreateMain(hubTitle)
 			barBg.Position = UDim2.new(0, 12, 0, 34)
 			barBg.BackgroundColor3 = Theme.SideBar
 			barBg.Text = ""
+			barBg.ZIndex = 5
 			barBg.Parent = SliderFrame
 
 			local barCorner = Instance.new("UICorner")
@@ -954,6 +1057,7 @@ function ModernLib:CreateMain(hubTitle)
 			fill.Size = UDim2.new(pct, 0, 1, 0)
 			fill.BackgroundColor3 = Theme.Accent
 			fill.BorderSizePixel = 0
+			fill.ZIndex = 6
 			fill.Parent = barBg
 
 			local fillCorner = Instance.new("UICorner")
@@ -1008,10 +1112,12 @@ function ModernLib:CreateMain(hubTitle)
 			local Btn = Instance.new("TextButton")
 			Btn.Size = UDim2.new(1, -6, 0, currentProfile.IsPhone and 42 or 36)
 			Btn.BackgroundColor3 = Theme.Card
+			Btn.BackgroundTransparency = 0.08
 			Btn.Font = Enum.Font.GothamSemibold
 			Btn.Text = btnName
 			Btn.TextColor3 = Theme.Accent
 			Btn.TextSize = 14
+			Btn.ZIndex = 4
 			Btn.Parent = Page
 
 			local c = Instance.new("UICorner")
@@ -1034,6 +1140,45 @@ function ModernLib:CreateMain(hubTitle)
 			return Btn
 		end
 
+		function Elements:TextBoxInput(placeholderText, defaultText, onSubmit)
+			local BoxFrame = Instance.new("Frame")
+			BoxFrame.Size = UDim2.new(1, -6, 0, 38)
+			BoxFrame.BackgroundColor3 = Theme.Card
+			BoxFrame.BackgroundTransparency = 0.08
+			BoxFrame.ZIndex = 4
+			BoxFrame.Parent = Page
+
+			local bc = Instance.new("UICorner")
+			bc.CornerRadius = UDim.new(0, 10)
+			bc.Parent = BoxFrame
+
+			local tb = Instance.new("TextBox")
+			tb.Size = UDim2.new(1, -16, 1, -8)
+			tb.Position = UDim2.new(0, 8, 0, 4)
+			tb.BackgroundColor3 = Theme.SideBar
+			tb.TextColor3 = Theme.TextColor
+			tb.PlaceholderText = placeholderText
+			tb.PlaceholderColor3 = Theme.MutedText
+			tb.Text = defaultText or ""
+			tb.Font = Enum.Font.Gotham
+			tb.TextSize = 13
+			tb.ClearTextOnFocus = false
+			tb.ZIndex = 5
+			tb.Parent = BoxFrame
+
+			local tbc = Instance.new("UICorner")
+			tbc.CornerRadius = UDim.new(0, 7)
+			tbc.Parent = tb
+
+			tb.FocusLost:Connect(function()
+				if onSubmit then
+					onSubmit(tb.Text)
+				end
+			end)
+
+			return tb
+		end
+
 		function Elements:Label(textString, isHighlight)
 			local Lbl = Instance.new("TextLabel")
 			Lbl.Size = UDim2.new(1, -6, 0, isHighlight and 32 or 26)
@@ -1045,6 +1190,7 @@ function ModernLib:CreateMain(hubTitle)
 			Lbl.TextSize = isHighlight and 13 or 12
 			Lbl.TextXAlignment = Enum.TextXAlignment.Left
 			Lbl.Active = true
+			Lbl.ZIndex = 4
 			Lbl.Parent = Page
 
 			if isHighlight then
@@ -1061,12 +1207,13 @@ function ModernLib:CreateMain(hubTitle)
 	end
 
 	function Tabs:SetTheme(themeName)
+		currentThemeName = tostring(themeName)
 		if autoSaveToggles then
 			SavedSettings["ActiveTheme"] = themeName
 			SaveSettings()
 		end
 		if not showPerfStats then
-			MetaBadge.Text = currentProfile.Label .. " • " .. tostring(themeName)
+			MetaBadge.Text = currentProfile.Label .. " • " .. currentThemeName
 		end
 
 		if themeName == "Rainbow" then
@@ -1098,7 +1245,7 @@ function ModernLib:CreateMain(hubTitle)
 			MainFrame.BackgroundTransparency = 0.42
 			SideBar.BackgroundTransparency = 0.52
 			TopBar.BackgroundTransparency = 0.48
-			MainStroke.Thickness = tonumber(SavedSettings["BorderThickness"]) or 1.8
+			MainStroke.Thickness = (autoSaveToggles and tonumber(SavedSettings["BorderThickness"])) or 1.8
 		elseif styleName == "Glossy" then
 			MainFrame.BackgroundTransparency = 0.18
 			MainFrame.BackgroundColor3 = Color3.fromRGB(26, 31, 48)
@@ -1112,7 +1259,7 @@ function ModernLib:CreateMain(hubTitle)
 			SideBar.BackgroundColor3 = Color3.fromRGB(2, 3, 7)
 			TopBar.BackgroundTransparency = 0
 			TopBar.BackgroundColor3 = Color3.fromRGB(2, 3, 7)
-			MainStroke.Thickness = tonumber(SavedSettings["BorderThickness"]) or 1.8
+			MainStroke.Thickness = (autoSaveToggles and tonumber(SavedSettings["BorderThickness"])) or 1.8
 		else
 			MainFrame.BackgroundTransparency = 0
 			MainFrame.BackgroundColor3 = Theme.Background
@@ -1120,11 +1267,10 @@ function ModernLib:CreateMain(hubTitle)
 			SideBar.BackgroundColor3 = Theme.SideBar
 			TopBar.BackgroundTransparency = 0
 			TopBar.BackgroundColor3 = Theme.SideBar
-			MainStroke.Thickness = tonumber(SavedSettings["BorderThickness"]) or 1.8
+			MainStroke.Thickness = (autoSaveToggles and tonumber(SavedSettings["BorderThickness"])) or 1.8
 		end
 	end
 
-	-- Expose internal state setters for GUI options
 	Tabs.SetCompactSidebar = function(val)
 		compactSidebarState = val
 		RefreshMainLayout()
@@ -1212,8 +1358,46 @@ Themes:Button("OLED Dark Style", function() Library:SetStyle("OLED Dark") end)
 Themes:Button("Transparent Style", function() Library:SetStyle("Transparent") end)
 Themes:Button("Glossy Glass Style", function() Library:SetStyle("Glossy") end)
 
--- GUI Options Tab (Auto-Save starts OFF!)
-GUIOptions:Label("--- Auto-Save Settings ---")
+-- GUI Options Tab (Picture & Solid Color Design + Auto-Save OFF by Default)
+GUIOptions:Label("--- Background Design (Picture or Solid) ---")
+GUIOptions:Toggle("UsePictureBackground", function(state)
+	Library:SetUsePictureMode(state)
+end)
+
+GUIOptions:Button("Pic 1: biii.png", function()
+	Library:SetUsePictureMode(true)
+	Library:SetPictureBackground(PIC_PRESETS["Pic 1: biii.png"])
+end)
+
+GUIOptions:Button("Pic 2: HEY.jpeg", function()
+	Library:SetUsePictureMode(true)
+	Library:SetPictureBackground(PIC_PRESETS["Pic 2: HEY.jpeg"])
+end)
+
+GUIOptions:Button("Pic 3: 15.jpeg", function()
+	Library:SetUsePictureMode(true)
+	Library:SetPictureBackground(PIC_PRESETS["Pic 3: 15.jpeg"])
+end)
+
+GUIOptions:TextBoxInput("Custom rbxassetid://... for Picture BG", "", function(txt)
+	Library:SetPictureBackground(txt)
+end)
+
+GUIOptions:Slider("PictureTransparency", 0, 95, 65, function(val)
+	Library.BgImage.ImageTransparency = val / 100
+end)
+
+GUIOptions:Slider("PictureTintOpacity", 0, 90, 45, function(val)
+	Library.BgTint.BackgroundTransparency = val / 100
+end)
+
+for bgName, bgCol in pairs(SOLID_BG_PRESETS) do
+	GUIOptions:Button("Solid BG: " .. bgName, function()
+		Library:SetSolidBackground(bgCol)
+	end)
+end
+
+GUIOptions:Label("--- Auto-Save Settings (Starts OFF) ---")
 GUIOptions:Toggle("AutoSaveToggles", function(state)
 	autoSaveToggles = state
 end, { isAutoSaveMaster = true, excludeFromReset = true })
@@ -1236,10 +1420,12 @@ GUIOptions:Button("Clear Saved Config File", function()
 	Library:ResetAllToggles()
 	Library:SetTheme("Ethereal Blue")
 	Library:SetStyle("Default")
+	Library:SetUsePictureMode(false)
+	Library:SetSolidBackground(Color3.fromRGB(11, 13, 22))
 	Library.RefreshLayout()
 end)
 
-GUIOptions:Label("--- Layout, Glow & Transparency ---")
+GUIOptions:Label("--- Layout, Glow & Window ---")
 GUIOptions:Slider("CustomUIScale", 70, 145, 100, function(val)
 	SavedSettings["CustomUIScale"] = val
 	Library.RefreshLayout()
@@ -1288,7 +1474,6 @@ GUIOptions:Toggle("CompactSidebar", function(state)
 	Library.SetCompactSidebar(state)
 end)
 
-GUIOptions:Label("--- Drag & Window Controls ---")
 GUIOptions:Toggle("LockDragging", function(state)
 	lockDragging = state
 end)
@@ -1304,7 +1489,7 @@ GUIOptions:Button("Hide UI (Shortcut: LeftAlt)", function()
 	if sg then sg.Enabled = false end
 end)
 
--- AutoDrink Tab & GiveTool System
+-- Overload-Protected High-Speed AutoDrink Engine & GiveTool System
 local drinkTier = {
 	{req = 2000000, name = "Garlic Juice"}, {req = 800000, name = "Thunder Fizz"},
 	{req = 250000, name = "Omega Burp Juice"}, {req = 90000, name = "Atomic Drink"},
@@ -1315,7 +1500,47 @@ local drinkTier = {
 	{req = 0, name = "Starter Drink"}
 }
 
-local selectedDrinkIndex = 1 -- index in drinkTier
+local selectedDrinkIndex = 1
+local maxDrinksPerSec = 25 -- Overload guard cap (calls/sec)
+local overloadBackoff = 0
+local lastDrinkTokenTime = os.clock()
+
+local function CanEmitDrinkCall()
+	local now = os.clock()
+	if overloadBackoff > now then
+		return false, (overloadBackoff - now)
+	end
+	local minInterval = 1 / math.max(1, maxDrinksPerSec)
+	local elapsed = now - lastDrinkTokenTime
+	if elapsed < minInterval then
+		return false, (minInterval - elapsed)
+	end
+	lastDrinkTokenTime = now
+	return true, 0
+end
+
+local function SafeFireDrink(drinkName)
+	local okEmit, waitSec = CanEmitDrinkCall()
+	if not okEmit then
+		return false, waitSec
+	end
+
+	local t0 = os.clock()
+	local ok, err = pcall(function()
+		local remotes = ReplicatedStorage:FindFirstChild("RemoteEvents")
+		local drinkEv = remotes and remotes:FindFirstChild("DrinkEvent")
+		if drinkEv and drinkEv:IsA("RemoteEvent") then
+			drinkEv:FireServer(drinkName)
+		end
+	end)
+	local dt = os.clock() - t0
+
+	-- Automatic overload protection: if remote call stalls or frame time exceeds 65ms, back off briefly
+	if (not ok) or dt > 0.065 then
+		overloadBackoff = os.clock() + 0.35
+	end
+	return true, 0
+end
 
 local function FindBestDrinkName()
 	local stats = player:FindFirstChild("leaderstats")
@@ -1396,7 +1621,7 @@ local function TriggerNativeDrop()
 	if VirtualInputManager then
 		pcall(function()
 			VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Backspace, false, game)
-			task.wait(0.05)
+			task.wait(0.04)
 			VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Backspace, false, game)
 		end)
 	end
@@ -1416,13 +1641,13 @@ local function GiveDrinkToOtherPlayer(targetPlr)
 
 	if not tool then
 		RunAutoEquipEngine()
-		task.wait(0.15)
+		task.wait(0.12)
 		tool = GetCurrentDrinkTool()
 	end
 
 	if targetHrp then
 		myHrp.CFrame = targetHrp.CFrame * CFrame.new(0, 0.5, -2.2)
-		task.wait(0.12)
+		task.wait(0.1)
 	end
 
 	if tool and tool:IsA("Tool") then
@@ -1431,11 +1656,11 @@ local function GiveDrinkToOtherPlayer(targetPlr)
 		end)
 		if tool.Parent ~= char then
 			hum:EquipTool(tool)
-			task.wait(0.12)
+			task.wait(0.1)
 		end
 
 		TriggerNativeDrop()
-		task.wait(0.12)
+		task.wait(0.1)
 
 		if tool.Parent == char then
 			pcall(function()
@@ -1462,8 +1687,44 @@ local function GiveDrinkToOtherPlayer(targetPlr)
 	end)
 
 	if targetHrp then
-		task.wait(0.25)
+		task.wait(0.2)
 		myHrp.CFrame = returnCFrame
+	end
+end
+
+-- Burp / Attack helper (attempts burp/damage/hit remotes & proximity contact; server-enforced shields/safe zones may still block on server)
+local function PulseBurpAttackOnTarget(targetPlr)
+	local char = player.Character
+	local myHrp = char and char:FindFirstChild("HumanoidRootPart")
+	targetPlr = targetPlr or selectedRecipient or GetNearestPlayer()
+	if not myHrp or not targetPlr or not targetPlr.Character then return end
+
+	local tHrp = targetPlr.Character:FindFirstChild("HumanoidRootPart")
+	local tHum = targetPlr.Character:FindFirstChildOfClass("Humanoid")
+	if not tHrp or not tHum or tHum.Health <= 0 then return end
+
+	local origCF = myHrp.CFrame
+	myHrp.CFrame = tHrp.CFrame * CFrame.new(0, 0, -2.5)
+
+	pcall(function()
+		local remotes = ReplicatedStorage:FindFirstChild("RemoteEvents")
+		if remotes then
+			for _, rem in ipairs(remotes:GetChildren()) do
+				if rem:IsA("RemoteEvent") then
+					local n = rem.Name:lower()
+					if n:find("burp") or n:find("attack") or n:find("hit") or n:find("damage") or n:find("blast") or n:find("push") then
+						rem:FireServer(targetPlr)
+						rem:FireServer(targetPlr.Character)
+						rem:FireServer(tHrp.Position)
+					end
+				end
+			end
+		end
+	end)
+
+	task.wait(0.08)
+	if myHrp and myHrp.Parent then
+		myHrp.CFrame = origCF
 	end
 end
 
@@ -1511,15 +1772,32 @@ AutoFarm:Button("Give Drink to Everyone (Server)", function()
 	end
 end)
 
-AutoFarm:Label("--- AutoDrink & Advanced Drink Modes ---")
-local drinkDelay = 2.34
-local burstCount = 3
+AutoFarm:Label("--- Burp Attack (SafeZone / Shield Attempt) ---")
+AutoFarm:Button("Pulse Burp Attack on Target", function()
+	PulseBurpAttackOnTarget(selectedRecipient)
+end)
 
-AutoFarm:Slider("Auto Drink Delay (s)", 0.1, 5.0, 2.34, function(val)
+AutoFarm:Toggle("Auto Burp Attack Target", function(state)
+	getgenv().autoBurpAttack = state
+	while getgenv().autoBurpAttack do
+		PulseBurpAttackOnTarget(selectedRecipient)
+		task.wait(0.35)
+	end
+end)
+
+AutoFarm:Label("--- Ultra-Fast Overload-Safe AutoDrink ---")
+local drinkDelay = 0.25
+local burstCount = 2
+
+AutoFarm:Slider("Max Calls / Sec (Overload Cap)", 5, 50, 25, function(val)
+	maxDrinksPerSec = val
+end)
+
+AutoFarm:Slider("Auto Drink Cycle Delay (s)", 0.05, 5.0, 0.25, function(val)
 	drinkDelay = val
 end, 2)
 
-AutoFarm:Slider("Burst Fire Count", 1, 10, 3, function(val)
+AutoFarm:Slider("Burst Fire Count", 1, 8, 2, function(val)
 	burstCount = val
 end)
 
@@ -1529,27 +1807,30 @@ specificDrinkBtn = AutoFarm:Button("Selected Drink: " .. drinkTier[selectedDrink
 	specificDrinkBtn.Text = "Selected Drink: " .. drinkTier[selectedDrinkIndex].name
 end)
 
-AutoFarm:Toggle("Auto Drink (All Tiers)", function(state)
+AutoFarm:Toggle("Auto Drink (All Tiers - Safe Fast)", function(state)
 	getgenv().autodrink = state
 	while getgenv().autodrink do
 		for _, drink in ipairs(drinkTier) do
 			if not getgenv().autodrink then break end
-			pcall(function()
-				ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(drink.name)
-			end)
+			local sent, waitNeeded = SafeFireDrink(drink.name)
+			if not sent and waitNeeded > 0 then
+				task.wait(math.min(waitNeeded, 0.05))
+			end
 		end
 		task.wait(drinkDelay)
 	end
 end)
 
-AutoFarm:Toggle("Auto Drink (Best Tier Only)", function(state)
+AutoFarm:Toggle("Auto Drink (Best Tier - Ultra Fast)", function(state)
 	getgenv().autodrinkBest = state
 	while getgenv().autodrinkBest do
 		local best = FindBestDrinkName()
-		pcall(function()
-			ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(best)
-		end)
-		task.wait(drinkDelay)
+		local sent, waitNeeded = SafeFireDrink(best)
+		if not sent and waitNeeded > 0 then
+			task.wait(math.min(waitNeeded, 0.05))
+		else
+			task.wait(drinkDelay)
+		end
 	end
 end)
 
@@ -1557,23 +1838,21 @@ AutoFarm:Toggle("Auto Drink (Selected Only)", function(state)
 	getgenv().autodrinkSelected = state
 	while getgenv().autodrinkSelected do
 		local chosen = drinkTier[selectedDrinkIndex] and drinkTier[selectedDrinkIndex].name or "Starter Drink"
-		pcall(function()
-			ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(chosen)
-		end)
+		SafeFireDrink(chosen)
 		task.wait(drinkDelay)
 	end
 end)
 
-AutoFarm:Toggle("Auto Burst Drink (Multi-Fire)", function(state)
+AutoFarm:Toggle("Auto Burst Drink (Overload Guarded)", function(state)
 	getgenv().autodrinkBurst = state
 	while getgenv().autodrinkBurst do
 		local best = FindBestDrinkName()
 		for _ = 1, burstCount do
 			if not getgenv().autodrinkBurst then break end
-			pcall(function()
-				ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(best)
-			end)
-			task.wait(0.04)
+			local sent, waitNeeded = SafeFireDrink(best)
+			if not sent and waitNeeded > 0 then
+				task.wait(math.min(waitNeeded, 0.05))
+			end
 		end
 		task.wait(drinkDelay)
 	end
@@ -1583,10 +1862,7 @@ AutoFarm:Toggle("Auto Drink + Equip Combo", function(state)
 	getgenv().autodrinkCombo = state
 	while getgenv().autodrinkCombo do
 		RunAutoEquipEngine()
-		local best = FindBestDrinkName()
-		pcall(function()
-			ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(best)
-		end)
+		SafeFireDrink(FindBestDrinkName())
 		task.wait(drinkDelay)
 	end
 end)
@@ -1594,12 +1870,11 @@ end)
 AutoFarm:Toggle("Auto Drink + Prestige Sync", function(state)
 	getgenv().autodrinkPrestigeSync = state
 	while getgenv().autodrinkPrestigeSync do
-		local best = FindBestDrinkName()
+		SafeFireDrink(FindBestDrinkName())
 		pcall(function()
-			ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(best)
 			ReplicatedStorage.RemoteEvents.PrestigeEvent:FireServer()
 		end)
-		task.wait(math.max(0.5, drinkDelay))
+		task.wait(math.max(0.25, drinkDelay))
 	end
 end)
 
@@ -1768,17 +2043,69 @@ LocalPlayer:Slider("Camera FOV", 70, 120, 70, function(val)
 	end
 end)
 
-LocalPlayer:Toggle("Walk on Water", function(bool)
-getgenv().walkonwater = bool
-	for i,v in pairs(workspace:GetChildren()) do
-		if v:IsA("Part") then
-			if v.Color == Color3.fromRGB(9, 137, 207) then
-				v.CanCollide = getgenv().walkonwater
-			end
+LocalPlayer:Toggle("Walk on Water", function(state)
+	getgenv().walkOnWater = state
+	if getgenv().waterWalkConn then
+		getgenv().waterWalkConn:Disconnect()
+		getgenv().waterWalkConn = nil
+	end
+	if getgenv().waterPlatform then
+		getgenv().waterPlatform:Destroy()
+		getgenv().waterPlatform = nil
+	end
+
+	if state then
+		local plat = Instance.new("Part")
+		plat.Name = "AveryWaterPlatform"
+		plat.Size = Vector3.new(18, 1, 18)
+		plat.Anchored = true
+		plat.Transparency = 1
+		plat.CanCollide = false
+		plat.Parent = workspace
+		getgenv().waterPlatform = plat
+
+		local terrain = workspace:FindFirstChildOfClass("Terrain")
+		local rayParams = RaycastParams.new()
+		rayParams.FilterType = Enum.RaycastFilterType.Include
+		if terrain then
+			rayParams.FilterDescendantsInstances = {terrain}
 		end
+
+		getgenv().waterWalkConn = RunService.Heartbeat:Connect(function()
+			if not getgenv().walkOnWater or not plat.Parent then return end
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if not hrp or not hum then
+				plat.CanCollide = false
+				return
+			end
+
+			local hitWaterY = nil
+			if terrain then
+				local res = workspace:Raycast(hrp.Position + Vector3.new(0, 12, 0), Vector3.new(0, -35, 0), rayParams)
+				if res and res.Material == Enum.Material.Water then
+					hitWaterY = res.Position.Y
+				end
+			end
+
+			if hitWaterY then
+				local footOffset = (hum.HipHeight + (hrp.Size.Y * 0.5))
+				if hrp.Position.Y - footOffset <= hitWaterY + 1.2 then
+					plat.CanCollide = true
+					plat.CFrame = CFrame.new(hrp.Position.X, hitWaterY - 0.45, hrp.Position.Z)
+					if hrp.Position.Y - footOffset < hitWaterY - 0.1 then
+						hrp.CFrame = CFrame.new(hrp.Position.X, hitWaterY + footOffset + 0.15, hrp.Position.Z)
+					end
+				else
+					plat.CanCollide = false
+				end
+			else
+				plat.CanCollide = false
+			end
+		end)
 	end
 end)
-
 
 LocalPlayer:Slider("Fly Speed", 16, 200, 60, function(val)
 	flySpeed = val
@@ -2076,44 +2403,12 @@ Misc:Button("Castle", function()
 	end)
 end)
 
-Misc:Button("Spectate Gui", function(state)
-if state then
-pcall(function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Spectate.lua"))()
-end)
-
 -- Scripts Tab
 Scripts:Label("--- External Modules ---")
-Scripts:Button("SimonHax", function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/main/SimonHax"))()
-end)
-Scripts:Button("Orion V1", function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Orion%20Lib.lua"))()
-end)
-Scripts:Button("V7", function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/V7"))()
-end)
-Scripts:Button("Emotes-Hub", function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Emotes.lua"))()
-end)
-
-Scripts:Button("Shift-Lock", function()
-       loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Permanent-Shiftlock-7513"))()
-end)		
-
-Scripts:Button("Slow-Drink", function()
-       loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Slow.lua"))()
-end)		
-
-Scripts:Button("ZeroHub", function()
-           loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/a1bf0423e73a5293c014042960cf4767/raw/faaa622081cbf015f0f54efb256e2ba182b57bca/*****.lua"))()
-end)		
-Scripts:Button("Avery", function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Zero.lua"))()
-end)
-
-Scripts:Button("FriendList", function()
-    loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/FriendList.lua"))()
+Scripts:Button("Reload Modern Equip", function()
+	pcall(function()
+		loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/78b69f79b7fa24fd0d20faa46c5cf85f/raw/2bc6ab144c95e2463d72060f2936befae2c5ccf1/Modern%2520Equip.lua"))()
+	end)
 end)
 
 -- Credits Tab (with Live Burp Counter & Prestige Counter)
@@ -2122,25 +2417,10 @@ local burpCounterLbl = Credits:Label("💨 Burp Points: Loading...", true)
 local prestigeCounterLbl = Credits:Label("👑 Prestige: Loading...", true)
 
 Credits:Label("--- Hub Info ---")
-Credits:Label("Developer: Avery")
-Credits:Label("Build Architecture: Modern UI Premium")
-Credits:Label("Discord: 90averyxx")
-Credits:Label("WhiteList System")
+Credits:Label("Avery Hub V3 | DrinkHax")
+Credits:Label("Picture/Solid BG • Overload Guard • WaterWalk")
+Credits:Label("Developed by Avery")
 
-local DateTimeLabel = Credits:Label("Date & Time: Loading...")
-local LocationLabel = Credits:Label("Location: Loading...")
-
-task.spawn(function()
-	while task.wait(1) do
-		if DateTimeLabel and DateTimeLabel.Parent then
-			DateTimeLabel.Text = "Date & Time: " .. os.date("%A, %B %d %Y | %I:%M:%S %p")
-		else
-			break
-		end
-	end
-end)
-
--- Live Stat Tracker for Burp Points & Prestige
 task.spawn(function()
 	local ls = player:WaitForChild("leaderstats", 15)
 	if not ls then
