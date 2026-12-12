@@ -7,13 +7,13 @@ local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local player = Players.LocalPlayer
 
-
-
+-- ==========================================
+-- 1. DEBOUNCED AUTO-SAVE SYSTEM
+-- ==========================================
 local SETTINGS_FILE = "AveryHubConfig.json"
 local DefaultSettings = {
-	AutoDrink = false,
-	WalkSpeed = 16,
-	ThemeAccent = "Cyan"
+	ActiveTheme = "Ethereal Blue",
+	ActiveStyle = "Default"
 }
 
 local SavedSettings = {}
@@ -49,9 +49,13 @@ local function FlushSave()
 	end
 end
 
+local function SaveSettings()
+	isDirty = true
+	FlushSave()
+end
+
 local function UpdateSetting(key, value)
 	if SavedSettings[key] == value then return end
-
 	SavedSettings[key] = value
 	isDirty = true
 
@@ -72,6 +76,9 @@ end)
 
 LoadSettings()
 
+-- ==========================================
+-- 2. THEME & ASSEMBLED ENDPOINTS
+-- ==========================================
 local Theme = {
 	Background = Color3.fromRGB(15, 15, 25),
 	Card = Color3.fromRGB(22, 22, 36),
@@ -85,7 +92,7 @@ local Theme = {
 }
 
 local function buildEndpoint(fileName)
-	local scheme = table.concat({ "ht", "tp", "s", "://"})
+	local scheme = table.concat({ "ht", "tp", "s", "://" })
 	local host = table.concat({ "raw", ".", "github", "user", "content", ".", "com" })
 	local repoPath = table.concat({
 		"/RikoTheDemonHunter",
@@ -124,24 +131,22 @@ local function verifyUser(p, wl, bl)
 	return isWhitelisted(id, wl), isBanned(id, bl), name, id
 end
 
-local function secureFetch(endpoint)
-	
-	local bustedUrl = endpoint .. "?nocache=" .. tostring(os.time()) .. "_" .. tostring(math.random(1000, 9999))
+local function fetchJson(endpoint)
 	local ok, raw = pcall(function()
-		return game:HttpGet(bustedUrl)
+		return game:HttpGet(endpoint)
 	end)
-
 	if not ok or type(raw) ~= "string" or #raw == 0 then
 		return nil
 	end
-
-	local decodeOk, data = pcall(function()
+	local decodeOk, decoded = pcall(function()
 		return HttpService:JSONDecode(raw)
 	end)
-
-	return decodeOk and type(data) == "table" and data or nil
+	return decodeOk and type(decoded) == "table" and decoded or nil
 end
 
+-- ==========================================
+-- 3. INTRO & PROFILE LOGIN UI
+-- ==========================================
 local gui = Instance.new("ScreenGui")
 gui.Name = "AveryHubIntro"
 gui.ResetOnSpawn = false
@@ -223,14 +228,12 @@ status.TextXAlignment = Enum.TextXAlignment.Left
 status.Text = "✨ Initializing..."
 status.Parent = frame
 
-
 local loginContainer = Instance.new("Frame")
 loginContainer.Size = UDim2.new(1, -30, 0, 210)
 loginContainer.Position = UDim2.new(0, 15, 0, 78)
 loginContainer.BackgroundTransparency = 1
 loginContainer.Visible = false
 loginContainer.Parent = frame
-
 
 local profileCard = Instance.new("Frame")
 profileCard.Size = UDim2.new(1, 0, 0, 76)
@@ -259,7 +262,6 @@ avatarImg.Parent = profileCard
 local avatarCorner = Instance.new("UICorner")
 avatarCorner.CornerRadius = UDim.new(1, 0)
 avatarCorner.Parent = avatarImg
-
 
 task.spawn(function()
 	local ok, thumb = pcall(function()
@@ -306,7 +308,6 @@ badgeLabel.TextColor3 = Theme.Success
 badgeLabel.TextXAlignment = Enum.TextXAlignment.Left
 badgeLabel.Text = "✔ Whitelisted Member"
 badgeLabel.Parent = profileCard
-
 
 local questionLabel = Instance.new("TextLabel")
 questionLabel.Size = UDim2.new(1, 0, 0, 26)
@@ -384,51 +385,47 @@ local function fadeText(newText, color, delayTime)
 	end
 end
 
+-- ==========================================
+-- 4. VERIFICATION, KILL SWITCH & LOGIN GATE
+-- ==========================================
 task.wait(0.4)
-fadeText("✨ Checking Avery Hub servers...", Theme.Accent, 0.8)
+fadeText("✨ Welcome to Avery Hub", Theme.Accent, 0.8)
 
-local switchData = secureFetch(getSwitchUrl())
-local banListData = secureFetch(getBanlistUrl())
+local banData, whitelist, enabled = {}, {}, true
+local switchData = fetchJson(getSwitchUrl())
+local banListData = fetchJson(getBanlistUrl())
 
-if not switchData or not banListData then
-	fadeText("⚠️ Verification Server Unreachable.", Theme.Alert, 2)
-	player:Kick("⚠️ Security Check Failed: Unable to verify JSON.")
-	return
+if banListData then
+	banData = banListData.banned or banListData
 end
 
-local banData = banListData.banned or banListData
-local whitelist = switchData.whitelist or {}
-local isSystemActive = (switchData.enabled == true)
-local sessionToken = switchData.sessionToken
+if switchData then
+	enabled = (switchData.enabled ~= false)
+	whitelist = switchData.whitelist or {}
+end
 
+local secQuestion = (switchData and switchData.securityQuestion) and tostring(switchData.securityQuestion) or "Who is the creator of Avery Hub?"
+local expectedAnswer = string.lower((switchData and switchData.securityAnswer) and tostring(switchData.securityAnswer) or "avery")
 
-local secQuestion = tostring(switchData.securityQuestion or "Who is the creator of Avery Hub?")
-local expectedAnswer = string.lower(tostring(switchData.securityAnswer or "avery"))
-
-local whitelisted, banned = verifyUser(player, whitelist, banData)
+local whitelisted, banned, username, userId = verifyUser(player, whitelist, banData)
 
 if banned then
 	fadeText("🚫 You are BANNED!", Theme.Alert, 2)
 	player:Kick("🚫 You are banned from Avery Hub.")
 	return
-elseif not isSystemActive then
-	fadeText("❌ System Kill Switch Active.", Theme.Alert, 2)
-	player:Kick("❌ Avery Hub is currently disabled.")
+elseif not whitelisted and not enabled then
+	fadeText("❌ Verification Disabled via Killswitch.", Theme.Alert, 2)
+	player:Kick("❌ System Kill Switch Active.")
 	return
 elseif not whitelisted then
 	fadeText("❌ Access Denied: Not Whitelisted.", Theme.Alert, 2)
 	player:Kick("❌ You are not whitelisted!")
 	return
-elseif type(sessionToken) ~= "string" or #sessionToken == 0 then
-	fadeText("❌ Invalid Session Token.", Theme.Alert, 2)
-	player:Kick("❌ Authentication failed: Missing session token.")
-	return
 end
-
 
 questionLabel.Text = "Question: " .. secQuestion
 loginContainer.Visible = true
-fadeText("🔐 Whitelist found! Answer the question below to log in.", Theme.Highlight, 0)
+fadeText("🔐 Whitelisted! Complete login to continue.", Theme.Highlight, 0)
 
 local loginPassed = false
 local attempts = 0
@@ -436,7 +433,7 @@ local MAX_ATTEMPTS = 3
 
 local function checkAnswer()
 	if loginPassed then return end
-	local userInput = string.lower(string.gsub(answerBox.Text, "^%s*(.-)%s*$", "%1")) -- trim spaces
+	local userInput = string.lower(string.gsub(answerBox.Text, "^%s*(.-)%s*$", "%1"))
 
 	if userInput == expectedAnswer then
 		loginPassed = true
@@ -448,8 +445,8 @@ local function checkAnswer()
 		boxStroke.Color = Theme.Alert
 		answerBox.Text = ""
 		if attempts >= MAX_ATTEMPTS then
-			fadeText("🚫 Too many failed login attempts.", Theme.Alert, 1.5)
-			player:Kick("🚫 Failed security question verification (3/3 attempts).")
+			fadeText("🚫 Too many failed attempts.", Theme.Alert, 1.5)
+			player:Kick("🚫 Failed security question verification (3/3).")
 		else
 			fadeText(string.format("❌ Wrong answer! (%d/%d attempts)", attempts, MAX_ATTEMPTS), Theme.Alert, 0)
 		end
@@ -463,50 +460,42 @@ answerBox.FocusLost:Connect(function(enterPressed)
 	end
 end)
 
-
 while not loginPassed and gui.Parent do
 	task.wait(0.1)
 end
 
 if not loginPassed then return end
 
-fadeText("✅ Welcome back, " .. player.DisplayName .. "!", Theme.Success, 0.9)
+fadeText("✅ Verification Successful!", Theme.Success, 0.9)
 TweenService:Create(frame, TweenInfo.new(0.45), {BackgroundTransparency = 1}):Play()
 TweenService:Create(uiScale, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Scale = 0}):Play()
 task.wait(0.45)
 gui:Destroy()
 
-
+-- Live kill-switch / ban monitor
 task.spawn(function()
 	while task.wait(60) do
-		local liveSwitch = secureFetch(getSwitchUrl())
-		local liveBan = secureFetch(getBanlistUrl())
+		local liveSwitch = fetchJson(getSwitchUrl())
+		local liveBan = fetchJson(getBanlistUrl())
 		local liveBanList = liveBan and (liveBan.banned or liveBan)
-
-		if not liveSwitch or liveSwitch.enabled ~= true then
-			FlushSave()
-			player:Kick("❌ Session terminated: Kill switch activated.")
-			break
-		end
 
 		if liveBanList and isBanned(player.UserId, liveBanList) then
 			FlushSave()
-			player:Kick("🚫 Session terminated: You were added to the banlist.")
+			player:Kick("🚫 You were added to the banlist.")
+			break
+		end
+
+		if liveSwitch and liveSwitch.enabled == false and not isWhitelisted(player.UserId, liveSwitch.whitelist or whitelist) then
+			FlushSave()
+			player:Kick("❌ System Kill Switch Active.")
 			break
 		end
 	end
 end)
 
-local function StartHub(authToken)
-	if authToken ~= sessionToken or #authToken == 0 or not loginPassed then
-		return
-	end
-
-end 
-
-StartHub(sessionToken)
-
-
+-- ==========================================
+-- 5. MODERNLIB UI & MAIN HUB
+-- ==========================================
 local ModernLib = {}
 function ModernLib:CreateMain(hubTitle)
 	local ScreenGui = Instance.new("ScreenGui")
@@ -635,7 +624,7 @@ function ModernLib:CreateMain(hubTitle)
 	CloseBtn.ImageRectSize = Vector2.new(24, 24)
 	CloseBtn.ImageColor3 = Theme.Alert
 	CloseBtn.Parent = MainFrame
-	CloseBtn.MouseButton1Click:Connect(function() 
+	CloseBtn.MouseButton1Click:Connect(function()
 		MainFrame.Visible = false
 		MinimizeBtn.Visible = true
 	end)
@@ -815,10 +804,8 @@ function ModernLib:CreateMain(hubTitle)
 				state = not state
 				StatusIndicator.Text = state and "ON" or "OFF"
 				StatusIndicator.TextColor3 = state and Theme.Success or Theme.Alert
-				
-				SavedSettings[toggleName] = state
-				SaveSettings()
 
+				UpdateSetting(toggleName, state)
 				task.spawn(callback, state)
 			end)
 		end
@@ -876,8 +863,7 @@ function ModernLib:CreateMain(hubTitle)
 	end)
 
 	function Tabs:SetTheme(themeName)
-		SavedSettings["ActiveTheme"] = themeName
-		SaveSettings()
+		UpdateSetting("ActiveTheme", themeName)
 
 		if themeName == "Rainbow" then
 			StartCycleAccent("Rainbow")
@@ -897,8 +883,7 @@ function ModernLib:CreateMain(hubTitle)
 	end
 
 	function Tabs:SetStyle(styleName)
-		SavedSettings["ActiveStyle"] = styleName
-		SaveSettings()
+		UpdateSetting("ActiveStyle", styleName)
 
 		if styleName == "Transparent" then
 			MainFrame.BackgroundTransparency = 0.5
@@ -908,11 +893,11 @@ function ModernLib:CreateMain(hubTitle)
 			MainStroke.Thickness = 1.5
 		elseif styleName == "Glossy" then
 			MainFrame.BackgroundTransparency = 0.25
-			MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 45) 
+			MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
 			SideBar.BackgroundTransparency = 0.4
 			SideBar.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
-			MainStroke.Thickness = 2.5 
-		else 
+			MainStroke.Thickness = 2.5
+		else
 			MainFrame.BackgroundTransparency = 0
 			MainFrame.BackgroundColor3 = Theme.Background
 			SideBar.BackgroundTransparency = 0
@@ -1091,7 +1076,7 @@ LocalPlayer:Toggle("Auto Rejoin", function(state)
 	if state then
 		rejoinConn = GuiService.ErrorMessageChanged:Connect(function()
 			if GuiService:GetErrorMessage() ~= "" then
-				task.wait(0.5) 
+				task.wait(0.5)
 				TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, Players.LocalPlayer)
 			end
 		end)
@@ -1149,93 +1134,22 @@ end
 Teleport:Button("Safe Zone", function() tweenHRP(CFrame.new(-46, 48, -15)) end)
 Teleport:Button("Pet Shop", function() tweenHRP(CFrame.new(311, 52, 103)) end)
 Teleport:Button("Disco Island", function() tweenHRP(CFrame.new(63, 48, 636)) end)
-Teleport:Button("Cloud One", function()
-	local New_CFrame = CFrame.new(296, 566, 689)
-	local ts = game:GetService("TweenService")
-	local char = game.Players.LocalPlayer.Character
-	local part = char.HumanoidRootPart
-	local ti = TweenInfo.new(0.2, Enum.EasingStyle.Linear)
-	local tp = {CFrame = New_CFrame}
-	ts:Create(part, ti, tp):Play()
-end)
+Teleport:Button("Cloud One", function() tweenHRP(CFrame.new(296, 566, 689)) end)
+Teleport:Button("Cloud Second", function() tweenHRP(CFrame.new(-1224, 557, -318)) end)
+Teleport:Button("Sky Island", function() tweenHRP(CFrame.new(2132, 1456, -1034)) end)
+Teleport:Button("SafePlace", function() tweenHRP(CFrame.new(167, 48.28, -5357)) end)
+Teleport:Button("SafePlace v2", function() tweenHRP(CFrame.new(0, 3605, 0)) end)
+Teleport:Button("FavSpot", function() tweenHRP(CFrame.new(60.12, 18.25, -72)) end)
+Teleport:Button("Water Spot", function() tweenHRP(CFrame.new(-564, 40, 605)) end)
+Teleport:Button("Hotel", function() tweenHRP(CFrame.new(-1198.279052734375, 44.315752029418945, -5.583522319793701)) end)
 
-Teleport:Button("Cloud Second", function()
-	local New_CFrame = CFrame.new(-1224, 557, -318)
-	local ts = game:GetService("TweenService")
-	local char = game.Players.LocalPlayer.Character
-	local part = char.HumanoidRootPart
-	local ti = TweenInfo.new(0.2, Enum.EasingStyle.Linear)
-	local tp = {CFrame = New_CFrame}
-	ts:Create(part, ti, tp):Play()
-end)
-
-Teleport:Button("Sky Island", function()
-	local New_CFrame = CFrame.new(2132, 1456, -1034)
-	local ts = game:GetService("TweenService")
-	local char = game.Players.LocalPlayer.Character
-	local part = char.HumanoidRootPart
-	local ti = TweenInfo.new(0.2, Enum.EasingStyle.Linear)
-	local tp = {CFrame = New_CFrame}
-	ts:Create(part, ti, tp):Play()
-end)
-
-Teleport:Button("SafePlace", function()
-	local New_CFrame = CFrame.new(167, 48.28, -5357)
-	local ts = game:GetService("TweenService")
-	local char = game.Players.LocalPlayer.Character
-	local part = char.HumanoidRootPart
-	local ti = TweenInfo.new(0.2, Enum.EasingStyle.Linear)
-	local tp = {CFrame = New_CFrame}
-	ts:Create(part, ti, tp):Play()
-end)
-
-Teleport:Button("SafePlace v2", function()
-	local New_CFrame = CFrame.new(0, 3605, 0)
-	local ts = game:GetService("TweenService")
-	local char = game.Players.LocalPlayer.Character
-	local part = char.HumanoidRootPart
-	local ti = TweenInfo.new(0.2, Enum.EasingStyle.Linear)
-	local tp = {CFrame = New_CFrame}
-	ts:Create(part, ti, tp):Play()
-end)
-
-Teleport:Button("FavSpot", function()
-	local New_CFrame = CFrame.new(60.12, 18.25, -72)
-	local ts = game:GetService("TweenService")
-	local char = game.Players.LocalPlayer.Character
-	local part = char.HumanoidRootPart
-	local ti = TweenInfo.new(0.2, Enum.EasingStyle.Linear)
-	local tp = {CFrame = New_CFrame}
-	ts:Create(part, ti, tp):Play()
-end)
-
-Teleport:Button("Water Spot", function()
-	local New_CFrame = CFrame.new(-564, 40, 605)
-	local ts = game:GetService("TweenService")
-	local char = game.Players.LocalPlayer.Character
-	local part = char.HumanoidRootPart
-	local ti = TweenInfo.new(0.2, Enum.EasingStyle.Linear)
-	local tp = {CFrame = New_CFrame}
-	ts:Create(part, ti, tp):Play()
-end)
-
-Teleport:Button("Hotel", function()
-	local New_CFrame = CFrame.new(-1198.279052734375, 44.315752029418945, -5.583522319793701)
-	local ts = game:GetService("TweenService")
-	local char = game.Players.LocalPlayer.Character
-	local part = char.HumanoidRootPart
-	local ti = TweenInfo.new(0.2, Enum.EasingStyle.Linear)
-	local tp = {CFrame = New_CFrame}
-	ts:Create(part, ti, tp):Play()
-end)
-
-Misc:Button("Bp Counter",function()
+Misc:Button("Bp Counter", function()
 	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Bp%20Counter.lua"))()
 end)
 
-Misc:Button("Infinity Yield", function() 
-	loadstring(game:HttpGet('https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source'))()
-end)		
+Misc:Button("Infinity Yield", function()
+	loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()
+end)
 
 Misc:Toggle("Anti Kick", function(state)
 	if not state then return end
@@ -1253,14 +1167,14 @@ Misc:Toggle("Anti Kick", function(state)
 		end
 		return old(self, ...)
 	end)
-	hookfunction(game.Players.LocalPlayer.Kick,protect(function() wait(9e9) end))
+	hookfunction(game.Players.LocalPlayer.Kick, protect(function() wait(9e9) end))
 end)
 
-Misc:Toggle("Anti Afk", function(state) 
+Misc:Toggle("Anti Afk", function(state)
 	if state then
 		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Anti%20Afk"))()
 	end
-end)	
+end)
 
 Misc:Button("Battery", function()
 	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Battery.lua"))()
@@ -1275,104 +1189,10 @@ Misc:Button("Plate", function()
 end)
 
 Misc:Button("Castle", function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Castle.lua"))()
-end)
-
-Misc:Button("Animation-Hub", function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/Gazer-Ha/Animated/main/G"))()
-end)	
-
-Misc:Toggle("Walk On Water",  function(bool)
-	getgenv().walkonwater = bool
-	for i,v in pairs(workspace:GetChildren()) do
-		if v:IsA("Part") then
-			if v.Color == Color3.fromRGB(9, 137, 207) then
-				v.CanCollide = getgenv().walkonwater
-			end
-		end
-	end
-end)
-
-Misc:Toggle("Spam Burp", function(state)
-	getgenv().spamBurp = state
-	while getgenv().spamBurp do
-		ReplicatedStorage.RemoteEvents.BurpEvent:FireServer()
-		task.wait(0.05)
-	end
-end)
-
-Misc:Button("FPS Gui", function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/FPS.lua"))()
-end)
-
-Misc:Button("Spectate Gui", function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Spectate.lua"))()
-end)
-
-Scripts:Button("SimonHax", function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/main/SimonHax"))()
-end)
-Scripts:Button("Orion V1", function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Orion%20Lib.lua"))()
-end)
-Scripts:Button("V7", function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/V7"))()
-end)
-Scripts:Button("Emotes-Hub", function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Emotes.lua"))()
-end)
-
-Scripts:Button("Shift-Lock", function()
-       loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Permanent-Shiftlock-7513"))()
-end)		
-
-Scripts:Button("Slow-Drink", function()
-       loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Slow.lua"))()
-end)		
-
-Scripts:Button("ZeroHub", function()
-           loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/a1bf0423e73a5293c014042960cf4767/raw/faaa622081cbf015f0f54efb256e2ba182b57bca/*****.lua"))()
-end)		
-Scripts:Button("Avery", function()
-	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Zero.lua"))()
-end)
-
-Scripts:Button("FriendList", function()
-    loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/FriendList.lua"))()
-end)
-
-Credits:Label("Developer: Avery")
-Credits:Label("Build Architecture: Modern UI Premium")
-Credits:Label("Discord: 90averyxx")
-Credits:Label("WhiteList System")
-
-local DateTimeLabel = Credits:Label("Date & Time: Loading...")
-local LocationLabel = Credits:Label("Location: Loading...")
-
-task.spawn(function()
-	while task.wait(1) do
-		if DateTimeLabel and DateTimeLabel.Parent then
-			DateTimeLabel.Text = "Date & Time: " .. os.date("%A, %B %d %Y | %I:%M:%S %p")
-		else
-			break
-		end
-	end
-end)
-
-task.spawn(function()
-	local success, result = pcall(function()
-		return game:HttpGet("http://ip-api.com/json/")
+	pcall(function()
+		loadstring(game:HttpGet(buildEndpoint("Castle.lua")))()
 	end)
-	if success and result then
-		local decodeSuccess, decoded = pcall(function()
-			return HttpService:JSONDecode(result)
-		end)
-		if decodeSuccess and decoded and decoded.city and decoded.country then
-			LocationLabel.Text = "Location: " .. decoded.city .. ", " .. decoded.country
-		else
-			LocationLabel.Text = "Location: Unknown (Parse Error)"
-		end
-	else
-		LocationLabel.Text = "Location: Unknown (Fetch Error)"
-	end
 end)
+
+Credits:Label("Avery Hub V3 | DrinkHax")
+Credits:Label("Created by Avery")
