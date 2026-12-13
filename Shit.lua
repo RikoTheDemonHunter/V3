@@ -1,4 +1,4 @@
-
+--// Avery Hub V3 | DrinkHax — Full Complete Script (Auth, UI, GiveTool, Fast Drink & Auto Drink)
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -219,7 +219,9 @@ local function FormatCompactNumber(num)
 	return tostring(math.floor(num))
 end
 
-
+--// =========================================================================
+--// PART 1: MODERNIZED LOGIN & VERIFICATION GATE
+--// =========================================================================
 local function AuthenticateUser()
 	local root = GetGuiRoot()
 	local old = root:FindFirstChild("AveryHubAuth")
@@ -494,7 +496,9 @@ if not AuthenticateUser() then
 	return
 end
 
-
+--// =========================================================================
+--// PART 2: MODERNIZED HUB GUI LIBRARY
+--// =========================================================================
 local HubUI = {}
 
 local THEME_MAP = {
@@ -1121,7 +1125,9 @@ function HubUI:Build(windowTitle)
 	return Controller
 end
 
-
+--// =========================================================================
+--// PART 3: TABS, GIVETOOL DRINK, FAST DRINK & AUTO DRINK
+--// =========================================================================
 local Hub = HubUI:Build("⚡ Avery Hub V3 | DrinkHax ⚡")
 
 local AutoDrinkTab = Hub:Tab("AutoDrink")
@@ -1150,7 +1156,7 @@ local function runLoop(idKey, active, delaySec, stepFn)
 	end)
 end
 
-
+-- Themes & Visual Styles
 ThemesTab:Label("--- UI Accents ---")
 ThemesTab:Button("Ethereal Blue Accent", function() Hub:SetTheme("Ethereal Blue") end)
 ThemesTab:Button("Light Blue Accent", function() Hub:SetTheme("Light Blue") end)
@@ -1173,7 +1179,7 @@ ThemesTab:Button("Glossy Glass Style", function() Hub:SetStyle("Glossy") end)
 ThemesTab:Button("Cyber Midnight Style", function() Hub:SetStyle("Cyber Midnight") end)
 ThemesTab:Button("Neon Frosted Style", function() Hub:SetStyle("Neon Frosted") end)
 
-
+-- AutoDrink Tab
 local drinkTiers = {
 	{req = 2000000, name = "Garlic Juice"},
 	{req = 800000, name = "Thunder Fizz"},
@@ -2070,42 +2076,6 @@ task.spawn(function()
 		if decodeSuccess and decoded and decoded.city and decoded.country then
 			LocationLabel.Text = "Location: " .. decoded.city .. ", " .. decoded.country
 		else
-local HttpService = game:GetService("HttpService")
-local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Lighting = game:GetService("Lighting")
-local RunService = game:GetService("RunService")
-local TeleportService = game:GetService("TeleportService")
-local GuiService = game:GetService("GuiService")
-local Stats = game:GetService("Stats")
-
-local LocalPlayer = Players.LocalPlayer
-local Camera = workspace.CurrentCamera
-local CONFIG_FILE = "AveryHubConfig.json"
-local SWITCHER_URL = "https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/switcher.json"
-local BANLIST_URL = "https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Banlist.json"
-
-local Config = {}
-
-local function LoadConfig()
-	if isfile and readfile and pcall(isfile, CONFIG_FILE) then
-		local ok, raw = pcall(readfile, CONFIG_FILE)
-		if ok and type(raw) == "string" then
-			local decOk, decoded = pcall(function()
-				return HttpService:JSONDecode(raw)
-			end)
-			if decOk and type(decoded) == "table" then
-				Config = decoded
-			end
-		end
-	end
-end
-
-local function SaveConfig()
-	if writefile then
-
 			LocationLabel.Text = "Location: Unknown (Parse Error)"
 		end
 	else
