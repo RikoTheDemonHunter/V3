@@ -1,4 +1,4 @@
---// Avery Hub V3 | DrinkHax — Fully Fixed Modern Hub, Login System & GiveTool Drink
+--// Avery Hub V3 | DrinkHax — Full Complete Script (Auth, UI, GiveTool, Fast Drink & Auto Drink)
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -1126,7 +1126,7 @@ function HubUI:Build(windowTitle)
 end
 
 --// =========================================================================
---// PART 3: TABS, GIVETOOL DRINK & COMPLETE FEATURE SET
+--// PART 3: TABS, GIVETOOL DRINK, FAST DRINK & AUTO DRINK
 --// =========================================================================
 local Hub = HubUI:Build("⚡ Avery Hub V3 | DrinkHax ⚡")
 
@@ -1462,6 +1462,20 @@ AutoDrinkTab:Toggle("Auto Collect Gem", function(state)
 	end)
 end)
 
+AutoDrinkTab:Toggle("Fast Drink", function(state)
+	getgenv().fastdrink = state
+	runLoop("FastDrink", state, 0, function()
+		local ev = GetCachedRemote("DrinkEvent", function()
+			return ReplicatedStorage.RemoteEvents.DrinkEvent
+		end)
+		if ev then
+			for _, drink in ipairs(drinkTiers) do
+				ev:FireServer(drink.name)
+			end
+		end
+	end)
+end)
+
 AutoDrinkTab:Toggle("Auto Drink", function(state)
 	getgenv().autodrink = state
 	runLoop("AutoDrink", state, 2.34, function()
@@ -1474,14 +1488,6 @@ AutoDrinkTab:Toggle("Auto Drink", function(state)
 			end
 		end
 	end)
-end)
-
-AutoDrinkTab:Toggle("Fast Drink", function(state)
-	if state then
-		pcall(function()
-			loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/v2.lua"))()
-		end)
-	end
 end)
 
 AutoDrinkTab:Toggle("Auto Equip Pickaxe", function(state)
