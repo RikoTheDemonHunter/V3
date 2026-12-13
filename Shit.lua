@@ -1,4 +1,4 @@
---// Avery Hub V3 | DrinkHax — Full Complete Script (Auth, UI, GiveTool, Fast Drink & Auto Drink)
+-- |Avery Hub V3 | DrinkHax|
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
