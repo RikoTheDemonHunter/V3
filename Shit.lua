@@ -1179,7 +1179,7 @@ ThemesTab:Button("Glossy Glass Style", function() Hub:SetStyle("Glossy") end)
 ThemesTab:Button("Cyber Midnight Style", function() Hub:SetStyle("Cyber Midnight") end)
 ThemesTab:Button("Neon Frosted Style", function() Hub:SetStyle("Neon Frosted") end)
 
--- AutoDrink Tab
+
 local drinkTiers = {
 	{req = 2000000, name = "Garlic Juice"},
 	{req = 800000, name = "Thunder Fizz"},
@@ -1195,133 +1195,6 @@ local drinkTiers = {
 	{req = 25, name = "Lime Soda"},
 	{req = 0, name = "Starter Drink"}
 }
-
-local drinkNameLookup = {}
-for _, tier in ipairs(drinkTiers) do
-	drinkNameLookup[tier.name] = true
-end
-
-local function isDrinkTool(tool)
-	if not tool or not tool:IsA("Tool") then return false end
-	if drinkNameLookup[tool.Name] then return true end
-	local lower = string.lower(tool.Name)
-	return string.find(lower, "drink", 1, true) ~= nil
-		or string.find(lower, "juice", 1, true) ~= nil
-		or string.find(lower, "soda", 1, true) ~= nil
-		or string.find(lower, "fizz", 1, true) ~= nil
-		or string.find(lower, "pop", 1, true) ~= nil
-		or string.find(lower, "burst", 1, true) ~= nil
-		or string.find(lower, "lemonade", 1, true) ~= nil
-		or string.find(lower, "grapejuice", 1, true) ~= nil
-end
-
-local function findDrinkToolToShare()
-	local char = LocalPlayer.Character
-	if char then
-		for _, item in ipairs(char:GetChildren()) do
-			if isDrinkTool(item) then
-				return item
-			end
-		end
-	end
-	local bp = LocalPlayer:FindFirstChild("Backpack")
-	if bp then
-		for _, item in ipairs(bp:GetChildren()) do
-			if isDrinkTool(item) then
-				return item
-			end
-		end
-	end
-	return nil
-end
-
-local function getOtherPlayers()
-	local list = {}
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= LocalPlayer then
-			table.insert(list, plr)
-		end
-	end
-	return list
-end
-
-local selectedTargetIndex = 1
-local targetLbl = AutoDrinkTab:Label("GiveTool Target: Auto / Nearest Player")
-targetLbl.TextColor3 = Palette.Warn
-
-local function getSelectedTargetPlayer()
-	local others = getOtherPlayers()
-	if #others == 0 then return nil end
-	if selectedTargetIndex < 1 or selectedTargetIndex > #others then
-		selectedTargetIndex = 1
-	end
-	return others[selectedTargetIndex]
-end
-
-AutoDrinkTab:Button("Cycle Target Player (GiveTool)", function()
-	local others = getOtherPlayers()
-	if #others == 0 then
-		targetLbl.Text = "GiveTool Target: No other players in server"
-		return
-	end
-	selectedTargetIndex += 1
-	if selectedTargetIndex > #others then
-		selectedTargetIndex = 1
-	end
-	local target = others[selectedTargetIndex]
-	targetLbl.Text = string.format("GiveTool Target: %s (@%s)", target.DisplayName, target.Name)
-end)
-
-local function dropDrinkTowardTarget(targetPlayer)
-	local tool = findDrinkToolToShare()
-	if not tool then
-		targetLbl.Text = "GiveTool: No drink tool found in Character/Backpack"
-		return false
-	end
-
-	local _, hum, hrp = GetCharRig()
-	if not hrp then return false end
-
-	if hum and tool.Parent ~= LocalPlayer.Character then
-		pcall(function()
-			hum:EquipTool(tool)
-		end)
-		task.wait(0.05)
-	end
-
-	local dropCFrame = hrp.CFrame * CFrame.new(0, 0, -4)
-	if targetPlayer and targetPlayer.Character then
-		local tRoot = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
-		if tRoot then
-			dropCFrame = tRoot.CFrame * CFrame.new(0, 1.5, -2)
-		end
-	end
-
-	local ok = pcall(function()
-		tool.Parent = workspace
-		local handle = tool:FindFirstChild("Handle")
-		if handle and handle:IsA("BasePart") then
-			handle.CFrame = dropCFrame
-		end
-	end)
-	return ok
-end
-
-AutoDrinkTab:Button("GiveTool: Drop Drink to Target", function()
-	local target = getSelectedTargetPlayer()
-	local ok = dropDrinkTowardTarget(target)
-	if ok then
-		local labelName = target and target.Name or "Front of You"
-		targetLbl.Text = "GiveTool: Dropped drink toward " .. labelName
-	end
-end)
-
-AutoDrinkTab:Toggle("Auto GiveTool Drink", function(state)
-	runLoop("AutoGiveDrink", state, 1.2, function()
-		local target = getSelectedTargetPlayer()
-		dropDrinkTowardTarget(target)
-	end)
-end)
 
 local function EquipBestDrink()
 	local statsFolder = LocalPlayer:FindFirstChild("leaderstats")
