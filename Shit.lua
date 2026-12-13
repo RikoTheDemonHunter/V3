@@ -1,4 +1,4 @@
---// Avery Hub V3 | DrinkHax — Fully Fixed Modern Hub, Login System & GiveTool Drink
+
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -496,9 +496,7 @@ if not AuthenticateUser() then
 	return
 end
 
---// =========================================================================
---// PART 2: MODERNIZED HUB GUI LIBRARY
---// =========================================================================
+
 local HubUI = {}
 
 local THEME_MAP = {
@@ -1125,9 +1123,7 @@ function HubUI:Build(windowTitle)
 	return Controller
 end
 
---// =========================================================================
---// PART 3: TABS, GIVETOOL DRINK & COMPLETE FEATURE SET
---// =========================================================================
+
 local Hub = HubUI:Build("⚡ Avery Hub V3 | DrinkHax ⚡")
 
 local AutoDrinkTab = Hub:Tab("AutoDrink")
@@ -1156,7 +1152,7 @@ local function runLoop(idKey, active, delaySec, stepFn)
 	end)
 end
 
--- Themes & Visual Styles
+
 ThemesTab:Label("--- UI Accents ---")
 ThemesTab:Button("Ethereal Blue Accent", function() Hub:SetTheme("Ethereal Blue") end)
 ThemesTab:Button("Light Blue Accent", function() Hub:SetTheme("Light Blue") end)
@@ -1179,7 +1175,7 @@ ThemesTab:Button("Glossy Glass Style", function() Hub:SetStyle("Glossy") end)
 ThemesTab:Button("Cyber Midnight Style", function() Hub:SetStyle("Cyber Midnight") end)
 ThemesTab:Button("Neon Frosted Style", function() Hub:SetStyle("Neon Frosted") end)
 
--- AutoDrink Tab
+
 local drinkTiers = {
 	{req = 2000000, name = "Garlic Juice"},
 	{req = 800000, name = "Thunder Fizz"},
@@ -2043,7 +2039,7 @@ ScriptsTab:Button("Open Burp Counter", function()
 	end)
 end)
 
--- Credits Tab
+
 CreditsTab:Label("Developer: Avery")
 CreditsTab:Label("Build Architecture: Modern UI Premium")
 CreditsTab:Label("Discord: 90averyxx")
