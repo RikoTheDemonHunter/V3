@@ -1464,7 +1464,7 @@ end)
 
 AutoDrinkTab:Toggle("Fast Drink", function(state)
 	getgenv().fastdrink = state
-	runLoop("FastDrink", state, 0, function()
+	runLoop("FastDrink", state, 2.34, function()
 		local ev = GetCachedRemote("DrinkEvent", function()
 			return ReplicatedStorage.RemoteEvents.DrinkEvent
 		end)
