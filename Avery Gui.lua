@@ -1,4 +1,4 @@
---// Avery Hub V3 | DrinkHax — Revamped Modern GUI & Login System
+--// Avery Hub V3 | DrinkHax — Ultra-Modern Hub, Signature Telemetry & Expanded Modules
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -8,8 +8,10 @@ local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 local GuiService = game:GetService("GuiService")
+local Stats = game:GetService("Stats")
 
 local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
 local CONFIG_FILE = "AveryHubConfig.json"
 local SWITCHER_URL = "https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/switcher.json"
 local BANLIST_URL = "https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Banlist.json"
@@ -41,17 +43,18 @@ end
 LoadConfig()
 
 local Palette = {
-	Bg = Color3.fromRGB(11, 13, 21),
-	Panel = Color3.fromRGB(18, 21, 34),
-	Card = Color3.fromRGB(24, 28, 45),
-	CardHover = Color3.fromRGB(32, 37, 58),
+	Bg = Color3.fromRGB(10, 12, 20),
+	Panel = Color3.fromRGB(16, 19, 31),
+	Card = Color3.fromRGB(22, 26, 42),
+	CardHover = Color3.fromRGB(30, 36, 56),
 	Accent = Color3.fromRGB(0, 200, 255),
-	Text = Color3.fromRGB(244, 247, 255),
-	Muted = Color3.fromRGB(150, 160, 185),
+	AccentSoft = Color3.fromRGB(14, 42, 58),
+	Text = Color3.fromRGB(245, 248, 255),
+	Muted = Color3.fromRGB(148, 158, 184),
 	Success = Color3.fromRGB(16, 217, 132),
 	Danger = Color3.fromRGB(255, 77, 94),
 	Warn = Color3.fromRGB(255, 206, 56),
-	Stroke = Color3.fromRGB(44, 51, 78)
+	Stroke = Color3.fromRGB(42, 50, 76)
 }
 
 local function GetGuiRoot()
@@ -72,10 +75,54 @@ local function GetGuiRoot()
 	return LocalPlayer:WaitForChild("PlayerGui")
 end
 
+-- Cached character & remote lookup for speed
+local RigCache = {
+	Char = nil,
+	Hum = nil,
+	HRP = nil,
+	LastCheck = 0
+}
+
 local function GetCharRig()
+	local now = os.clock()
+	if RigCache.Char and RigCache.Char.Parent and RigCache.Hum and RigCache.Hum.Parent and RigCache.HRP and RigCache.HRP.Parent then
+		if (now - RigCache.LastCheck) < 0.15 then
+			return RigCache.Char, RigCache.Hum, RigCache.HRP
+		end
+	end
 	local char = LocalPlayer.Character
-	if not char then return nil, nil, nil end
-	return char, char:FindFirstChildOfClass("Humanoid"), char:FindFirstChild("HumanoidRootPart")
+	if not char or not char.Parent then
+		RigCache.Char, RigCache.Hum, RigCache.HRP = nil, nil, nil
+		return nil, nil, nil
+	end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	RigCache.Char = char
+	RigCache.Hum = hum
+	RigCache.HRP = hrp
+	RigCache.LastCheck = now
+	return char, hum, hrp
+end
+
+LocalPlayer.CharacterAdded:Connect(function(newChar)
+	RigCache.Char = newChar
+	RigCache.Hum = newChar:WaitForChild("Humanoid", 5)
+	RigCache.HRP = newChar:WaitForChild("HumanoidRootPart", 5)
+	RigCache.LastCheck = os.clock()
+end)
+
+local RemoteCache = {}
+local function GetCachedRemote(key, resolverFn)
+	local cached = RemoteCache[key]
+	if cached and cached.Parent then
+		return cached
+	end
+	local ok, found = pcall(resolverFn)
+	if ok and found then
+		RemoteCache[key] = found
+		return found
+	end
+	return nil
 end
 
 local function FetchJson(url)
@@ -154,15 +201,28 @@ local function EnableDrag(handle, target)
 	UserInputService.InputChanged:Connect(function(input)
 		if input == moveInput and active then
 			local delta = input.Position - originMouse
-			TweenService:Create(target, TweenInfo.new(0.06, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Position = UDim2.new(originPos.X.Scale, originPos.X.Offset + delta.X, originPos.Y.Scale, originPos.Y.Offset + delta.Y)
-			}):Play()
+			target.Position = UDim2.new(
+				originPos.X.Scale,
+				originPos.X.Offset + delta.X,
+				originPos.Y.Scale,
+				originPos.Y.Offset + delta.Y
+			)
 		end
 	end)
 end
 
+local function FormatCompactNumber(num)
+	if type(num) ~= "number" or num ~= num then return "0" end
+	local absN = math.abs(num)
+	if absN >= 1e12 then return string.format("%.2fT", num / 1e12) end
+	if absN >= 1e9 then return string.format("%.2fB", num / 1e9) end
+	if absN >= 1e6 then return string.format("%.2fM", num / 1e6) end
+	if absN >= 1e3 then return string.format("%.1fK", num / 1e3) end
+	return tostring(math.floor(num))
+end
+
 --// =========================================================================
---// PART 1: REVAMPED LOGIN & WHITELIST GATE
+--// PART 1: MODERNIZED LOGIN & VERIFICATION GATE
 --// =========================================================================
 local function AuthenticateUser()
 	local root = GetGuiRoot()
@@ -178,13 +238,13 @@ local function AuthenticateUser()
 	local scrim = Instance.new("Frame")
 	scrim.Size = UDim2.fromScale(1, 1)
 	scrim.BackgroundColor3 = Color3.fromRGB(3, 5, 10)
-	scrim.BackgroundTransparency = 0.4
+	scrim.BackgroundTransparency = 0.42
 	scrim.BorderSizePixel = 0
 	scrim.Parent = authGui
 
 	local modal = Instance.new("Frame")
 	modal.Name = "AuthModal"
-	modal.Size = UDim2.fromOffset(440, 300)
+	modal.Size = UDim2.fromOffset(448, 304)
 	modal.Position = UDim2.fromScale(0.5, 0.5)
 	modal.AnchorPoint = Vector2.new(0.5, 0.5)
 	modal.BackgroundColor3 = Palette.Bg
@@ -201,12 +261,11 @@ local function AuthenticateUser()
 	modalStroke.Parent = modal
 
 	local scale = Instance.new("UIScale")
-	scale.Scale = UserInputService.TouchEnabled and 1.1 or 1
+	scale.Scale = UserInputService.TouchEnabled and 1.08 or 1
 	scale.Parent = modal
 
 	EnableDrag(modal, modal)
 
-	-- Top bar
 	local top = Instance.new("Frame")
 	top.Size = UDim2.new(1, 0, 0, 56)
 	top.BackgroundColor3 = Palette.Panel
@@ -218,19 +277,19 @@ local function AuthenticateUser()
 	topCorner.Parent = top
 
 	local headerTitle = Instance.new("TextLabel")
-	headerTitle.Size = UDim2.new(1, -135, 1, 0)
+	headerTitle.Size = UDim2.new(1, -138, 1, 0)
 	headerTitle.Position = UDim2.fromOffset(18, 0)
 	headerTitle.BackgroundTransparency = 1
 	headerTitle.Font = Enum.Font.GothamBold
 	headerTitle.TextSize = 16
 	headerTitle.TextColor3 = Palette.Text
 	headerTitle.TextXAlignment = Enum.TextXAlignment.Left
-	headerTitle.Text = "⚡ AVERY HUB V3  •  LOGIN"
+	headerTitle.Text = "⚡ AVERY HUB V3  •  AUTH GATE"
 	headerTitle.Parent = top
 
 	local statusPill = Instance.new("TextLabel")
-	statusPill.Size = UDim2.fromOffset(102, 26)
-	statusPill.Position = UDim2.new(1, -118, 0.5, -13)
+	statusPill.Size = UDim2.fromOffset(104, 26)
+	statusPill.Position = UDim2.new(1, -120, 0.5, -13)
 	statusPill.BackgroundColor3 = Palette.Card
 	statusPill.Font = Enum.Font.GothamBold
 	statusPill.TextSize = 11
@@ -242,9 +301,8 @@ local function AuthenticateUser()
 	pillCorner.CornerRadius = UDim.new(1, 0)
 	pillCorner.Parent = statusPill
 
-	-- Account card
 	local acctCard = Instance.new("Frame")
-	acctCard.Size = UDim2.new(1, -36, 0, 74)
+	acctCard.Size = UDim2.new(1, -36, 0, 76)
 	acctCard.Position = UDim2.fromOffset(18, 72)
 	acctCard.BackgroundColor3 = Palette.Card
 	acctCard.BorderSizePixel = 0
@@ -273,25 +331,24 @@ local function AuthenticateUser()
 	acctId.TextSize = 13
 	acctId.TextColor3 = Palette.Muted
 	acctId.TextXAlignment = Enum.TextXAlignment.Left
-	acctId.Text = "ID: " .. tostring(LocalPlayer.UserId)
+	acctId.Text = "UserId: " .. tostring(LocalPlayer.UserId) .. "  |  Place: " .. tostring(game.PlaceId)
 	acctId.Parent = acctCard
 
-	-- Verification message + clock
 	local msgLabel = Instance.new("TextLabel")
 	msgLabel.Size = UDim2.new(1, -36, 0, 42)
-	msgLabel.Position = UDim2.fromOffset(18, 158)
+	msgLabel.Position = UDim2.fromOffset(18, 160)
 	msgLabel.BackgroundTransparency = 1
 	msgLabel.Font = Enum.Font.GothamMedium
 	msgLabel.TextSize = 13
 	msgLabel.TextColor3 = Palette.Accent
 	msgLabel.TextWrapped = true
 	msgLabel.TextXAlignment = Enum.TextXAlignment.Left
-	msgLabel.Text = "Checking whitelist & banlist endpoints..."
+	msgLabel.Text = "Verifying whitelist & banlist endpoints..."
 	msgLabel.Parent = modal
 
 	local timeLabel = Instance.new("TextLabel")
 	timeLabel.Size = UDim2.new(1, -36, 0, 18)
-	timeLabel.Position = UDim2.fromOffset(18, 204)
+	timeLabel.Position = UDim2.fromOffset(18, 206)
 	timeLabel.BackgroundTransparency = 1
 	timeLabel.Font = Enum.Font.Gotham
 	timeLabel.TextSize = 11
@@ -308,10 +365,9 @@ local function AuthenticateUser()
 		end
 	end)
 
-	-- Buttons
 	local copyIdBtn = Instance.new("TextButton")
 	copyIdBtn.Size = UDim2.new(0.48, -22, 0, 38)
-	copyIdBtn.Position = UDim2.fromOffset(18, 240)
+	copyIdBtn.Position = UDim2.fromOffset(18, 242)
 	copyIdBtn.BackgroundColor3 = Palette.Card
 	copyIdBtn.Font = Enum.Font.GothamSemibold
 	copyIdBtn.TextSize = 13
@@ -325,7 +381,7 @@ local function AuthenticateUser()
 
 	local retryAuthBtn = Instance.new("TextButton")
 	retryAuthBtn.Size = UDim2.new(0.48, -22, 0, 38)
-	retryAuthBtn.Position = UDim2.new(0.52, 4, 0, 240)
+	retryAuthBtn.Position = UDim2.new(0.52, 4, 0, 242)
 	retryAuthBtn.BackgroundColor3 = Palette.Card
 	retryAuthBtn.Font = Enum.Font.GothamSemibold
 	retryAuthBtn.TextSize = 13
@@ -388,8 +444,8 @@ local function AuthenticateUser()
 
 		if isBanned then
 			finished = true
-			setStatus("BANNED", Palette.Danger, "Your UserId is on the banlist. Disconnecting...", Palette.Danger)
-			task.wait(1.4)
+			setStatus("BANNED", Palette.Danger, "Account is on the banlist. Disconnecting...", Palette.Danger)
+			task.wait(1.3)
 			pcall(function()
 				LocalPlayer:Kick("🚫 You are banned from Avery Hub.")
 			end)
@@ -399,7 +455,7 @@ local function AuthenticateUser()
 		if (not isWhitelisted) and (not gateEnabled) then
 			finished = true
 			setStatus("KILLSWITCH", Palette.Danger, "Verification disabled via remote kill switch.", Palette.Danger)
-			task.wait(1.4)
+			task.wait(1.3)
 			pcall(function()
 				LocalPlayer:Kick("❌ System Kill Switch Active.")
 			end)
@@ -414,13 +470,13 @@ local function AuthenticateUser()
 
 		finished = true
 		granted = true
-		setStatus("VERIFIED", Palette.Success, "Welcome back! Loading Avery Hub V3...", Palette.Success)
-		task.wait(0.7)
+		setStatus("VERIFIED", Palette.Success, "Access granted! Launching Avery Hub V3...", Palette.Success)
+		task.wait(0.65)
 
 		clockAlive = false
-		local outTween = TweenService:Create(scale, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.In), {Scale = 0.85})
-		local fadeTween = TweenService:Create(modal, TweenInfo.new(0.32), {BackgroundTransparency = 1})
-		local scrimTween = TweenService:Create(scrim, TweenInfo.new(0.32), {BackgroundTransparency = 1})
+		local outTween = TweenService:Create(scale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.In), {Scale = 0.86})
+		local fadeTween = TweenService:Create(modal, TweenInfo.new(0.28), {BackgroundTransparency = 1})
+		local scrimTween = TweenService:Create(scrim, TweenInfo.new(0.28), {BackgroundTransparency = 1})
 		outTween:Play()
 		fadeTween:Play()
 		scrimTween:Play()
@@ -443,7 +499,7 @@ if not AuthenticateUser() then
 end
 
 --// =========================================================================
---// PART 2: REVAMPED MODERN HUB GUI LIBRARY
+--// PART 2: ULTRA-MODERN HUB GUI LIBRARY (TELEMETRY BAR, FILTER, STYLES)
 --// =========================================================================
 local HubUI = {}
 
@@ -460,14 +516,14 @@ function HubUI:Build(windowTitle)
 
 	local mainWindow = Instance.new("Frame")
 	mainWindow.Name = "MainWindow"
-	mainWindow.Size = UDim2.fromOffset(590, 395)
-	mainWindow.Position = UDim2.new(0.5, -295, 0.5, -197.5)
+	mainWindow.Size = UDim2.fromOffset(630, 425)
+	mainWindow.Position = UDim2.new(0.5, -315, 0.5, -212.5)
 	mainWindow.BackgroundColor3 = Palette.Bg
 	mainWindow.BorderSizePixel = 0
 	mainWindow.Parent = screenGui
 
 	local winCorner = Instance.new("UICorner")
-	winCorner.CornerRadius = UDim.new(0, 15)
+	winCorner.CornerRadius = UDim.new(0, 16)
 	winCorner.Parent = mainWindow
 
 	local winStroke = Instance.new("UIStroke")
@@ -478,8 +534,8 @@ function HubUI:Build(windowTitle)
 	-- Floating minimize pill
 	local miniPill = Instance.new("TextButton")
 	miniPill.Name = "MinimizePill"
-	miniPill.Size = UDim2.fromOffset(56, 56)
-	miniPill.Position = UDim2.new(0, 20, 0.5, -28)
+	miniPill.Size = UDim2.fromOffset(58, 58)
+	miniPill.Position = UDim2.new(0, 20, 0.5, -29)
 	miniPill.BackgroundColor3 = Palette.Bg
 	miniPill.BorderSizePixel = 0
 	miniPill.Text = "⚡"
@@ -499,27 +555,41 @@ function HubUI:Build(windowTitle)
 	pillStroke.Thickness = 2
 	pillStroke.Parent = miniPill
 
-	-- Top header
+	-- Top header bar
 	local headerBar = Instance.new("Frame")
-	headerBar.Size = UDim2.new(1, 0, 0, 46)
+	headerBar.Size = UDim2.new(1, 0, 0, 48)
 	headerBar.BackgroundColor3 = Palette.Panel
 	headerBar.BorderSizePixel = 0
 	headerBar.Parent = mainWindow
 
 	local headerCorner = Instance.new("UICorner")
-	headerCorner.CornerRadius = UDim.new(0, 15)
+	headerCorner.CornerRadius = UDim.new(0, 16)
 	headerCorner.Parent = headerBar
 
 	local titleText = Instance.new("TextLabel")
-	titleText.Size = UDim2.new(1, -100, 1, 0)
+	titleText.Size = UDim2.new(0.58, 0, 1, 0)
 	titleText.Position = UDim2.fromOffset(18, 0)
 	titleText.BackgroundTransparency = 1
 	titleText.Font = Enum.Font.GothamBold
-	titleText.TextSize = 16
+	titleText.TextSize = 15
 	titleText.TextColor3 = Palette.Accent
 	titleText.TextXAlignment = Enum.TextXAlignment.Left
 	titleText.Text = windowTitle
 	titleText.Parent = headerBar
+
+	local perfBadge = Instance.new("TextLabel")
+	perfBadge.Size = UDim2.fromOffset(175, 26)
+	perfBadge.Position = UDim2.new(1, -226, 0.5, -13)
+	perfBadge.BackgroundColor3 = Palette.Card
+	perfBadge.Font = Enum.Font.Code
+	perfBadge.TextSize = 11
+	perfBadge.TextColor3 = Palette.Muted
+	perfBadge.Text = "FPS: --  |  PING: --ms"
+	perfBadge.Parent = headerBar
+
+	local perfCorner = Instance.new("UICorner")
+	perfCorner.CornerRadius = UDim.new(1, 0)
+	perfCorner.Parent = perfBadge
 
 	local minBtn = Instance.new("TextButton")
 	minBtn.Size = UDim2.fromOffset(30, 30)
@@ -563,14 +633,65 @@ function HubUI:Build(windowTitle)
 		end
 	end)
 
+	-- Live FPS & Ping telemetry updater
+	local frameCounter = 0
+	local fpsAccum = 0
+	local currentFps = 60
+	local renderSub = RunService.RenderStepped:Connect(function(dt)
+		frameCounter += 1
+		fpsAccum += dt
+		if fpsAccum >= 0.75 then
+			currentFps = math.floor(frameCounter / fpsAccum)
+			frameCounter = 0
+			fpsAccum = 0
+			local pingMs = 0
+			pcall(function()
+				local netItem = Stats.Network.ServerStatsItem["Data Ping"]
+				if netItem then
+					pingMs = math.floor(netItem:GetValue())
+				end
+			end)
+			if perfBadge and perfBadge.Parent then
+				perfBadge.Text = string.format("FPS: %d  |  PING: %dms", currentFps, pingMs)
+			end
+		end
+	end)
+
 	screenGui.Destroying:Connect(function()
 		if chatSub then chatSub:Disconnect() end
+		if renderSub then renderSub:Disconnect() end
 	end)
+
+	-- Quick Search / Filter Bar
+	local searchBar = Instance.new("TextBox")
+	searchBar.Name = "FeatureSearch"
+	searchBar.Size = UDim2.new(1, -184, 0, 32)
+	searchBar.Position = UDim2.fromOffset(174, 54)
+	searchBar.BackgroundColor3 = Palette.Panel
+	searchBar.BorderSizePixel = 0
+	searchBar.Font = Enum.Font.GothamMedium
+	searchBar.TextSize = 12
+	searchBar.TextColor3 = Palette.Text
+	searchBar.PlaceholderColor3 = Palette.Muted
+	searchBar.PlaceholderText = "🔍 Filter features in current tab..."
+	searchBar.Text = ""
+	searchBar.ClearTextOnFocus = false
+	searchBar.Parent = mainWindow
+
+	local searchCorner = Instance.new("UICorner")
+	searchCorner.CornerRadius = UDim.new(0, 8)
+	searchCorner.Parent = searchBar
+
+	local searchStroke = Instance.new("UIStroke")
+	searchStroke.Color = Palette.Stroke
+	searchStroke.Thickness = 1
+	searchStroke.Transparency = 0.4
+	searchStroke.Parent = searchBar
 
 	-- Sidebar & content area
 	local navScroll = Instance.new("ScrollingFrame")
-	navScroll.Size = UDim2.new(0, 156, 1, -60)
-	navScroll.Position = UDim2.fromOffset(10, 52)
+	navScroll.Size = UDim2.new(0, 156, 1, -64)
+	navScroll.Position = UDim2.fromOffset(10, 54)
 	navScroll.BackgroundColor3 = Palette.Panel
 	navScroll.BorderSizePixel = 0
 	navScroll.ScrollBarThickness = 3
@@ -597,8 +718,8 @@ function HubUI:Build(windowTitle)
 	end)
 
 	local pageHost = Instance.new("Frame")
-	pageHost.Size = UDim2.new(1, -182, 1, -60)
-	pageHost.Position = UDim2.fromOffset(174, 52)
+	pageHost.Size = UDim2.new(1, -184, 1, -98)
+	pageHost.Position = UDim2.fromOffset(174, 92)
 	pageHost.BackgroundTransparency = 1
 	pageHost.Parent = mainWindow
 
@@ -646,9 +767,9 @@ function HubUI:Build(windowTitle)
 		cycleConn = RunService.RenderStepped:Connect(function()
 			local col
 			if mode == "Rainbow" then
-				col = Color3.fromHSV((tick() % 4) / 4, 1, 1)
+				col = Color3.fromHSV((os.clock() % 4) / 4, 1, 1)
 			elseif mode == "Ethereal" then
-				local alpha = (math.sin(tick() * 1.2) + 1) / 2
+				local alpha = (math.sin(os.clock() * 1.2) + 1) / 2
 				col = Color3.fromRGB(0, 170, 255):Lerp(Color3.fromRGB(255, 100, 200), alpha)
 			end
 			if col then
@@ -658,6 +779,26 @@ function HubUI:Build(windowTitle)
 	end
 
 	local Controller = { ActivePage = nil }
+
+	local function applyPageFilter(page, query)
+		local q = string.lower(string.gsub(query or "", "^%s*(.-)%s*$", "%1"))
+		for _, child in ipairs(page:GetChildren()) do
+			if child:IsA("GuiObject") and child:GetAttribute("SearchKey") then
+				if q == "" then
+					child.Visible = true
+				else
+					local key = string.lower(child:GetAttribute("SearchKey"))
+					child.Visible = string.find(key, q, 1, true) ~= nil
+				end
+			end
+		end
+	end
+
+	searchBar:GetPropertyChangedSignal("Text"):Connect(function()
+		if Controller.ActivePage then
+			applyPageFilter(Controller.ActivePage, searchBar.Text)
+		end
+	end)
 
 	function Controller:Tab(label)
 		local tabBtn = Instance.new("TextButton")
@@ -715,6 +856,7 @@ function HubUI:Build(windowTitle)
 			tabBtn.BackgroundColor3 = Palette.CardHover
 			page.Visible = true
 			Controller.ActivePage = page
+			applyPageFilter(page, searchBar.Text)
 		end
 
 		tabBtn.MouseButton1Click:Connect(selectTab)
@@ -729,6 +871,7 @@ function HubUI:Build(windowTitle)
 			row.Size = UDim2.new(1, 0, 0, 38)
 			row.BackgroundColor3 = Palette.Card
 			row.BorderSizePixel = 0
+			row:SetAttribute("SearchKey", title)
 			row.Parent = page
 
 			local rowCorner = Instance.new("UICorner")
@@ -753,8 +896,8 @@ function HubUI:Build(windowTitle)
 			titleLbl.Parent = row
 
 			local pill = Instance.new("TextButton")
-			pill.Size = UDim2.fromOffset(46, 24)
-			pill.Position = UDim2.new(1, -56, 0.5, -12)
+			pill.Size = UDim2.fromOffset(48, 24)
+			pill.Position = UDim2.new(1, -58, 0.5, -12)
 			pill.BackgroundColor3 = Palette.Panel
 			pill.Text = ""
 			pill.AutoButtonColor = false
@@ -781,16 +924,16 @@ function HubUI:Build(windowTitle)
 			end
 
 			local function syncSwitch(on, snap)
-				local pos = on and UDim2.fromOffset(25, 3) or UDim2.fromOffset(3, 3)
+				local pos = on and UDim2.fromOffset(27, 3) or UDim2.fromOffset(3, 3)
 				local thumbCol = on and Palette.Success or Palette.Danger
-				local pillCol = on and Color3.fromRGB(14, 46, 36) or Palette.Panel
+				local pillCol = on and Color3.fromRGB(14, 48, 38) or Palette.Panel
 
 				if snap then
 					thumb.Position = pos
 					thumb.BackgroundColor3 = thumbCol
 					pill.BackgroundColor3 = pillCol
 				else
-					local tw = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+					local tw = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 					TweenService:Create(thumb, tw, {Position = pos, BackgroundColor3 = thumbCol}):Play()
 					TweenService:Create(pill, tw, {BackgroundColor3 = pillCol}):Play()
 				end
@@ -826,6 +969,7 @@ function HubUI:Build(windowTitle)
 			btn.TextSize = 13
 			btn.TextColor3 = Palette.Accent
 			btn.Text = title
+			btn:SetAttribute("SearchKey", title)
 			btn.Parent = page
 
 			local btnCorner = Instance.new("UICorner")
@@ -839,10 +983,10 @@ function HubUI:Build(windowTitle)
 			btnStroke.Parent = btn
 
 			btn.MouseEnter:Connect(function()
-				TweenService:Create(btn, TweenInfo.new(0.12), {BackgroundColor3 = Palette.CardHover}):Play()
+				TweenService:Create(btn, TweenInfo.new(0.1), {BackgroundColor3 = Palette.CardHover}):Play()
 			end)
 			btn.MouseLeave:Connect(function()
-				TweenService:Create(btn, TweenInfo.new(0.12), {BackgroundColor3 = Palette.Card}):Play()
+				TweenService:Create(btn, TweenInfo.new(0.1), {BackgroundColor3 = Palette.Card}):Play()
 			end)
 			btn.MouseButton1Click:Connect(callback)
 
@@ -858,6 +1002,7 @@ function HubUI:Build(windowTitle)
 			lbl.TextColor3 = Palette.Muted
 			lbl.TextXAlignment = Enum.TextXAlignment.Left
 			lbl.Text = text
+			lbl:SetAttribute("SearchKey", text)
 			lbl.Parent = page
 			return lbl
 		end
@@ -903,8 +1048,20 @@ function HubUI:Build(windowTitle)
 			mainWindow.BackgroundTransparency = 0.22
 			mainWindow.BackgroundColor3 = Color3.fromRGB(26, 30, 46)
 			navScroll.BackgroundTransparency = 0.35
-			navScroll.BackgroundColor3 = Color3.fromRGB(16, 20, 32)
+			navScroll.BackgroundColor3 = Palette.Panel
 			winStroke.Thickness = 2.4
+		elseif styleName == "Cyber Midnight" then
+			mainWindow.BackgroundTransparency = 0.08
+			mainWindow.BackgroundColor3 = Color3.fromRGB(8, 10, 18)
+			navScroll.BackgroundTransparency = 0.15
+			navScroll.BackgroundColor3 = Color3.fromRGB(12, 16, 28)
+			winStroke.Thickness = 2
+		elseif styleName == "Neon Frosted" then
+			mainWindow.BackgroundTransparency = 0.35
+			mainWindow.BackgroundColor3 = Color3.fromRGB(18, 22, 38)
+			navScroll.BackgroundTransparency = 0.45
+			navScroll.BackgroundColor3 = Color3.fromRGB(14, 18, 30)
+			winStroke.Thickness = 2
 		else
 			mainWindow.BackgroundTransparency = 0
 			mainWindow.BackgroundColor3 = Palette.Bg
@@ -923,7 +1080,7 @@ function HubUI:Build(windowTitle)
 end
 
 --// =========================================================================
---// PART 3: TABS & FEATURES
+--// PART 3: TABS, EXCLUSIVE TELEMETRY & EXPANDED FEATURES
 --// =========================================================================
 local Hub = HubUI:Build("⚡ Avery Hub V3 | DrinkHax ⚡")
 
@@ -953,12 +1110,7 @@ local function runLoop(idKey, active, delaySec, stepFn)
 	end)
 end
 
-local function resolveRemote(getter)
-	local ok, obj = pcall(getter)
-	return (ok and obj) or nil
-end
-
--- Themes
+-- Themes & Visual Styles
 ThemesTab:Label("--- UI Accents ---")
 ThemesTab:Button("Ethereal Blue Accent", function() Hub:SetTheme("Ethereal Blue") end)
 ThemesTab:Button("Light Blue Accent", function() Hub:SetTheme("Light Blue") end)
@@ -973,8 +1125,10 @@ ThemesTab:Label("--- UI Style & Transparency ---")
 ThemesTab:Button("Default Opaque Style", function() Hub:SetStyle("Default") end)
 ThemesTab:Button("Transparent Style", function() Hub:SetStyle("Transparent") end)
 ThemesTab:Button("Glossy Glass Style", function() Hub:SetStyle("Glossy") end)
+ThemesTab:Button("Cyber Midnight Style", function() Hub:SetStyle("Cyber Midnight") end)
+ThemesTab:Button("Neon Frosted Style", function() Hub:SetStyle("Neon Frosted") end)
 
--- AutoDrink
+-- AutoDrink & Exclusive Signature Feature (Burp Velocity Telemetry + Auto-Guard)
 local drinkTiers = {
 	{req = 2000000, name = "Garlic Juice"},
 	{req = 800000, name = "Thunder Fizz"},
@@ -992,8 +1146,8 @@ local drinkTiers = {
 }
 
 local function EquipBestDrink()
-	local stats = LocalPlayer:FindFirstChild("leaderstats")
-	local burpObj = stats and stats:FindFirstChild("Burp points")
+	local statsFolder = LocalPlayer:FindFirstChild("leaderstats")
+	local burpObj = statsFolder and statsFolder:FindFirstChild("Burp points")
 	local points = (burpObj and burpObj.Value) or 0
 	local backpack = LocalPlayer:FindFirstChild("Backpack")
 	local _, hum = GetCharRig()
@@ -1014,10 +1168,103 @@ pcall(function()
 	loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/78b69f79b7fa24fd0d20faa46c5cf85f/raw/2bc6ab144c95e2463d72060f2936befae2c5ccf1/Modern%2520Equip.lua"))()
 end)
 
+AutoDrinkTab:Label("--- Exclusive Telemetry & Smart Guard ---")
+local telemetryLabel = AutoDrinkTab:Label("Rate: --/s (--/min)  |  Next Tier: --")
+telemetryLabel.TextColor3 = Palette.Accent
+
+local telemetryActive = false
+local lastBurpVal = nil
+local lastBurpTime = os.clock()
+local smoothedRatePerSec = 0
+local autoGuardActive = false
+local safeZoneCFrame = CFrame.new(-46, 48, -15)
+
+local function getNextDrinkTierInfo(currentPts)
+	for i = #drinkTiers, 1, -1 do
+		local tier = drinkTiers[i]
+		if currentPts < tier.req then
+			return tier.name, tier.req - currentPts
+		end
+	end
+	return "MAX TIER", 0
+end
+
+AutoDrinkTab:Toggle("Burp Velocity Telemetry", function(state)
+	telemetryActive = state
+	lastBurpVal = nil
+	lastBurpTime = os.clock()
+	smoothedRatePerSec = 0
+
+	runLoop("BurpTelemetry", state, 1.0, function()
+		local statsFolder = LocalPlayer:FindFirstChild("leaderstats")
+		local burpObj = statsFolder and statsFolder:FindFirstChild("Burp points")
+		if not burpObj then
+			telemetryLabel.Text = "Rate: Waiting for Burp points stat..."
+			return
+		end
+		local now = os.clock()
+		local curVal = burpObj.Value
+		if type(curVal) == "number" then
+			if lastBurpVal ~= nil then
+				local dt = math.max(0.1, now - lastBurpTime)
+				local delta = math.max(0, curVal - lastBurpVal)
+				local instantRate = delta / dt
+				smoothedRatePerSec = (smoothedRatePerSec * 0.65) + (instantRate * 0.35)
+			end
+			lastBurpVal = curVal
+			lastBurpTime = now
+
+			local nextName, remaining = getNextDrinkTierInfo(curVal)
+			local etaStr = "MAX"
+			if remaining > 0 and smoothedRatePerSec > 0.05 then
+				local secs = math.floor(remaining / smoothedRatePerSec)
+				if secs < 60 then
+					etaStr = tostring(secs) .. "s"
+				elseif secs < 3600 then
+					etaStr = string.format("%dm %ds", math.floor(secs / 60), secs % 60)
+				else
+					etaStr = string.format("%.1fh", secs / 3600)
+				end
+			elseif remaining > 0 then
+				etaStr = "CALC..."
+			end
+
+			telemetryLabel.Text = string.format(
+				"Rate: +%s/s (+%s/m)  |  %s: %s",
+				FormatCompactNumber(smoothedRatePerSec),
+				FormatCompactNumber(smoothedRatePerSec * 60),
+				nextName,
+				etaStr
+			)
+		end
+	end)
+
+	if not state then
+		telemetryLabel.Text = "Rate: Paused  |  Next Tier: --"
+	end
+end)
+
+AutoDrinkTab:Toggle("Smart Safe-Zone Guard", function(state)
+	autoGuardActive = state
+	runLoop("SmartSafeGuard", state, 0.4, function()
+		local _, hum, hrp = GetCharRig()
+		if hum and hrp then
+			local lowHealth = hum.MaxHealth > 0 and (hum.Health / hum.MaxHealth) <= 0.35
+			local outOfBounds = hrp.Position.Y < -120
+			if lowHealth or outOfBounds then
+				hrp.CFrame = safeZoneCFrame
+			end
+		end
+	end)
+end)
+
+AutoDrinkTab:Label("--- Core Auto-Farm ---")
 AutoDrinkTab:Toggle("Auto Prestige", function(state)
 	getgenv().prestige = state
 	runLoop("AutoPrestige", state, 0.8, function()
-		local ev = resolveRemote(function() return ReplicatedStorage.RemoteEvents.PrestigeEvent end)
+		local ev = GetCachedRemote("PrestigeEvent", function()
+			return ReplicatedStorage.RemoteEvents.PrestigeEvent
+		end)
 		if ev then ev:FireServer() end
 	end)
 end)
@@ -1030,8 +1277,8 @@ end)
 AutoDrinkTab:Toggle("Auto Collect Gem", function(state)
 	getgenv().collectGems = state
 	runLoop("AutoCollectGem", state, 0.6, function()
-		local diamonds = workspace:FindFirstChild("Diamonds")
-		local gem = diamonds and diamonds:FindFirstChild("Diamond")
+		local gemsFolder = workspace:FindFirstChild("Diamonds")
+		local gem = gemsFolder and gemsFolder:FindFirstChild("Diamond")
 		local _, _, hrp = GetCharRig()
 		if gem and hrp then
 			gem.CFrame = hrp.CFrame
@@ -1042,10 +1289,12 @@ end)
 AutoDrinkTab:Toggle("Auto Drink", function(state)
 	getgenv().autodrink = state
 	runLoop("AutoDrink", state, 2.34, function()
-		local ev = resolveRemote(function() return ReplicatedStorage.RemoteEvents.DrinkEvent end)
+		local ev = GetCachedRemote("DrinkEvent", function()
+			return ReplicatedStorage.RemoteEvents.DrinkEvent
+		end)
 		if ev then
-			for _, tier in ipairs(drinkTiers) do
-				ev:FireServer(tier.name)
+			for _, drink in ipairs(drinkTiers) do
+				ev:FireServer(drink.name)
 			end
 		end
 	end)
@@ -1075,14 +1324,16 @@ AutoDrinkTab:Toggle("Auto Mine Gems", function(state)
 	runLoop("AutoMineGems", state, 0.1, function()
 		local char = LocalPlayer.Character
 		local pick = char and char:FindFirstChild("Pickaxe")
-		local mineEv = pick and resolveRemote(function() return pick.Server.Mine end)
+		local mineEv = pick and GetCachedRemote("PickaxeMine", function()
+			return pick.Server.Mine
+		end)
 		if mineEv then
 			mineEv:FireServer()
 		end
 	end)
 end)
 
--- LocalPlayer
+-- Expanded LocalPlayer Tab
 PlayerTab:Button("Fps-Unlocker", function()
 	if setfpscap then
 		pcall(setfpscap, 100000)
@@ -1122,6 +1373,95 @@ PlayerTab:Toggle("Inf Jump", function(state)
 			getgenv().jumpConnection:Disconnect()
 			getgenv().jumpConnection = nil
 		end
+	end
+end)
+
+local noclipSub = nil
+PlayerTab:Toggle("Noclip", function(state)
+	if state then
+		if noclipSub then noclipSub:Disconnect() end
+		noclipSub = RunService.Stepped:Connect(function()
+			local char = LocalPlayer.Character
+			if char then
+				for _, part in ipairs(char:GetDescendants()) do
+					if part:IsA("BasePart") and part.CanCollide then
+						part.CanCollide = false
+					end
+				end
+			end
+		end)
+	elseif noclipSub then
+		noclipSub:Disconnect()
+		noclipSub = nil
+	end
+end)
+
+local sitGuardActive = false
+PlayerTab:Toggle("Anti Sit / Ragdoll Guard", function(state)
+	sitGuardActive = state
+	runLoop("AntiSitGuard", state, 0.25, function()
+		local _, hum = GetCharRig()
+		if hum then
+			if hum.Sit then hum.Sit = false end
+			hum:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+			hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+		end
+	end)
+	if not state then
+		local _, hum = GetCharRig()
+		if hum then
+			hum:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+			hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+		end
+	end
+end)
+
+PlayerTab:Toggle("FOV Boost (105)", function(state)
+	if Camera then
+		Camera.FieldOfView = state and 105 or 70
+	end
+end)
+
+local clickTpSub = nil
+PlayerTab:Toggle("Click Teleport", function(state)
+	if state then
+		if clickTpSub then clickTpSub:Disconnect() end
+		clickTpSub = UserInputService.InputBegan:Connect(function(input, gp)
+			if gp then return end
+			if input.UserInputType == Enum.UserInputType.MouseButton1 and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+				local mouse = LocalPlayer:GetMouse()
+				local _, _, hrp = GetCharRig()
+				if mouse and mouse.Hit and hrp then
+					hrp.CFrame = CFrame.new(mouse.Hit.Position + Vector3.new(0, 3, 0))
+				end
+			end
+		end)
+	elseif clickTpSub then
+		clickTpSub:Disconnect()
+		clickTpSub = nil
+	end
+end)
+
+local savedAnchorCFrame = nil
+PlayerTab:Button("Save Custom Anchor", function()
+	local _, _, hrp = GetCharRig()
+	if hrp then
+		savedAnchorCFrame = hrp.CFrame
+	end
+end)
+
+PlayerTab:Button("TP to Custom Anchor", function()
+	local _, _, hrp = GetCharRig()
+	if hrp and savedAnchorCFrame then
+		TweenService:Create(hrp, TweenInfo.new(0.2, Enum.EasingStyle.Linear), {CFrame = savedAnchorCFrame}):Play()
+	end
+end)
+
+PlayerTab:Button("Copy Current CFrame", function()
+	local _, _, hrp = GetCharRig()
+	if hrp and setclipboard then
+		local p = hrp.Position
+		pcall(setclipboard, string.format("CFrame.new(%.2f, %.2f, %.2f)", p.X, p.Y, p.Z))
 	end
 end)
 
@@ -1195,7 +1535,7 @@ PlayerTab:Toggle("Burp Counter", function(state)
 	end
 end)
 
--- Teleports
+-- Teleports Tab
 local function GlideTo(cf)
 	local _, _, hrp = GetCharRig()
 	if hrp then
@@ -1223,7 +1563,94 @@ for _, warp in ipairs(warps) do
 	end)
 end
 
--- Misc
+-- Expanded Misc Tab
+MiscTab:Button("Boost FPS / Low GFX", function()
+	pcall(function()
+		Lighting.GlobalShadows = false
+		Lighting.FogEnd = 1e9
+		for _, inst in ipairs(Lighting:GetChildren()) do
+			if inst:IsA("PostEffect") or inst:IsA("Atmosphere") then
+				inst.Enabled = false
+			end
+		end
+		for _, obj in ipairs(workspace:GetDescendants()) do
+			if obj:IsA("BasePart") then
+				obj.Material = Enum.Material.SmoothPlastic
+				obj.Reflectance = 0
+			elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Fire") or obj:IsA("Smoke") then
+				obj.Enabled = false
+			end
+		end
+	end)
+end)
+
+MiscTab:Button("Rejoin Same Server", function()
+	pcall(function()
+		TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+	end)
+end)
+
+MiscTab:Button("Server Hop", function()
+	pcall(function()
+		local reqUrl = string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100", game.PlaceId)
+		local raw = game:HttpGet(reqUrl)
+		local data = HttpService:JSONDecode(raw)
+		if data and type(data.data) == "table" then
+			for _, srv in ipairs(data.data) do
+				if srv.id ~= game.JobId and (srv.playing or 0) < (srv.maxPlayers or 1) then
+					TeleportService:TeleportToPlaceInstance(game.PlaceId, srv.id, LocalPlayer)
+					break
+				end
+			end
+		end
+	end)
+end)
+
+MiscTab:Button("Copy JobId", function()
+	if setclipboard then
+		pcall(setclipboard, tostring(game.JobId))
+	end
+end)
+
+MiscTab:Button("Copy PlaceId", function()
+	if setclipboard then
+		pcall(setclipboard, tostring(game.PlaceId))
+	end
+end)
+
+local hideNamesActive = false
+MiscTab:Toggle("Hide Overhead Tags", function(state)
+	hideNamesActive = state
+	runLoop("HideOverheadTags", state, 0.5, function()
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr.Character then
+				local head = plr.Character:FindFirstChild("Head")
+				if head then
+					for _, child in ipairs(head:GetChildren()) do
+						if child:IsA("BillboardGui") then
+							child.Enabled = false
+						end
+					end
+				end
+			end
+		end
+	end)
+	if not state then
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr.Character then
+				local head = plr.Character:FindFirstChild("Head")
+				if head then
+					for _, child in ipairs(head:GetChildren()) do
+						if child:IsA("BillboardGui") then
+							child.Enabled = true
+						end
+					end
+				end
+			end
+		end
+	end
+end)
+
 MiscTab:Button("Bp Counter", function()
 	pcall(function()
 		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Bp%20Counter.lua"))()
@@ -1312,7 +1739,13 @@ MiscTab:Button("Plate", function()
 	end)
 end)
 
--- Scripts
+MiscTab:Button("Destroy Hub UI", function()
+	local root = GetGuiRoot()
+	local ui = root:FindFirstChild("AveryHubUI")
+	if ui then ui:Destroy() end
+end)
+
+-- Scripts Tab
 ScriptsTab:Label("--- Quick Modules ---")
 ScriptsTab:Button("Reload Modern Equip", function()
 	pcall(function()
@@ -1332,7 +1765,7 @@ ScriptsTab:Button("Open Burp Counter", function()
 	end)
 end)
 
--- Credits
+-- Credits Tab
 CreditsTab:Label("Avery Hub V3 | DrinkHax")
 CreditsTab:Label("Developed by Avery (RikoTheDemonHunter)")
 CreditsTab:Button("Copy GitHub URL", function()
