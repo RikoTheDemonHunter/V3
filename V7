@@ -1,4 +1,4 @@
---// Avery Hub V3 | DrinkHax — Ultra-Modern Hub, Signature Telemetry & Expanded Modules
+--// Avery Hub V3 | DrinkHax — Fully Modernized UI, Login Gate & GiveTool Drink
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -48,7 +48,6 @@ local Palette = {
 	Card = Color3.fromRGB(22, 26, 42),
 	CardHover = Color3.fromRGB(30, 36, 56),
 	Accent = Color3.fromRGB(0, 200, 255),
-	AccentSoft = Color3.fromRGB(14, 42, 58),
 	Text = Color3.fromRGB(245, 248, 255),
 	Muted = Color3.fromRGB(148, 158, 184),
 	Success = Color3.fromRGB(16, 217, 132),
@@ -75,7 +74,6 @@ local function GetGuiRoot()
 	return LocalPlayer:WaitForChild("PlayerGui")
 end
 
--- Cached character & remote lookup for speed
 local RigCache = {
 	Char = nil,
 	Hum = nil,
@@ -244,7 +242,7 @@ local function AuthenticateUser()
 
 	local modal = Instance.new("Frame")
 	modal.Name = "AuthModal"
-	modal.Size = UDim2.fromOffset(448, 304)
+	modal.Size = UDim2.fromOffset(452, 308)
 	modal.Position = UDim2.fromScale(0.5, 0.5)
 	modal.AnchorPoint = Vector2.new(0.5, 0.5)
 	modal.BackgroundColor3 = Palette.Bg
@@ -284,7 +282,7 @@ local function AuthenticateUser()
 	headerTitle.TextSize = 16
 	headerTitle.TextColor3 = Palette.Text
 	headerTitle.TextXAlignment = Enum.TextXAlignment.Left
-	headerTitle.Text = "⚡ AVERY HUB V3  •  AUTH GATE"
+	headerTitle.Text = "⚡ AVERY HUB V3  •  LOGIN GATE"
 	headerTitle.Parent = top
 
 	local statusPill = Instance.new("TextLabel")
@@ -367,7 +365,7 @@ local function AuthenticateUser()
 
 	local copyIdBtn = Instance.new("TextButton")
 	copyIdBtn.Size = UDim2.new(0.48, -22, 0, 38)
-	copyIdBtn.Position = UDim2.fromOffset(18, 242)
+	copyIdBtn.Position = UDim2.fromOffset(18, 244)
 	copyIdBtn.BackgroundColor3 = Palette.Card
 	copyIdBtn.Font = Enum.Font.GothamSemibold
 	copyIdBtn.TextSize = 13
@@ -381,7 +379,7 @@ local function AuthenticateUser()
 
 	local retryAuthBtn = Instance.new("TextButton")
 	retryAuthBtn.Size = UDim2.new(0.48, -22, 0, 38)
-	retryAuthBtn.Position = UDim2.new(0.52, 4, 0, 242)
+	retryAuthBtn.Position = UDim2.new(0.52, 4, 0, 244)
 	retryAuthBtn.BackgroundColor3 = Palette.Card
 	retryAuthBtn.Font = Enum.Font.GothamSemibold
 	retryAuthBtn.TextSize = 13
@@ -499,9 +497,23 @@ if not AuthenticateUser() then
 end
 
 --// =========================================================================
---// PART 2: ULTRA-MODERN HUB GUI LIBRARY (TELEMETRY BAR, FILTER, STYLES)
+--// PART 2: MODERNIZED HUB GUI LIBRARY (ACTIVE INDICATOR, SEARCH, THEMES)
 --// =========================================================================
 local HubUI = {}
+
+local THEME_MAP = {
+	["Ethereal Blue"] = Color3.fromRGB(0, 200, 255),
+	["Light Blue"] = Color3.fromRGB(130, 215, 255),
+	["Cyber Cyan"] = Color3.fromRGB(0, 255, 210),
+	["Lime"] = Color3.fromRGB(110, 240, 95),
+	["Toxic Venom"] = Color3.fromRGB(165, 255, 40),
+	["Pink"] = Color3.fromRGB(255, 110, 200),
+	["Sakura Rose"] = Color3.fromRGB(255, 130, 175),
+	["Red"] = Color3.fromRGB(255, 75, 75),
+	["Orange"] = Color3.fromRGB(255, 140, 50),
+	["Solar Amber"] = Color3.fromRGB(255, 190, 45),
+	["Violet Nebula"] = Color3.fromRGB(165, 95, 255)
+}
 
 function HubUI:Build(windowTitle)
 	local root = GetGuiRoot()
@@ -516,8 +528,8 @@ function HubUI:Build(windowTitle)
 
 	local mainWindow = Instance.new("Frame")
 	mainWindow.Name = "MainWindow"
-	mainWindow.Size = UDim2.fromOffset(630, 425)
-	mainWindow.Position = UDim2.new(0.5, -315, 0.5, -212.5)
+	mainWindow.Size = UDim2.fromOffset(640, 430)
+	mainWindow.Position = UDim2.new(0.5, -320, 0.5, -215)
 	mainWindow.BackgroundColor3 = Palette.Bg
 	mainWindow.BorderSizePixel = 0
 	mainWindow.Parent = screenGui
@@ -531,7 +543,6 @@ function HubUI:Build(windowTitle)
 	winStroke.Thickness = 1.6
 	winStroke.Parent = mainWindow
 
-	-- Floating minimize pill
 	local miniPill = Instance.new("TextButton")
 	miniPill.Name = "MinimizePill"
 	miniPill.Size = UDim2.fromOffset(58, 58)
@@ -555,7 +566,6 @@ function HubUI:Build(windowTitle)
 	pillStroke.Thickness = 2
 	pillStroke.Parent = miniPill
 
-	-- Top header bar
 	local headerBar = Instance.new("Frame")
 	headerBar.Size = UDim2.new(1, 0, 0, 48)
 	headerBar.BackgroundColor3 = Palette.Panel
@@ -578,8 +588,8 @@ function HubUI:Build(windowTitle)
 	titleText.Parent = headerBar
 
 	local perfBadge = Instance.new("TextLabel")
-	perfBadge.Size = UDim2.fromOffset(175, 26)
-	perfBadge.Position = UDim2.new(1, -226, 0.5, -13)
+	perfBadge.Size = UDim2.fromOffset(178, 26)
+	perfBadge.Position = UDim2.new(1, -228, 0.5, -13)
 	perfBadge.BackgroundColor3 = Palette.Card
 	perfBadge.Font = Enum.Font.Code
 	perfBadge.TextSize = 11
@@ -633,15 +643,13 @@ function HubUI:Build(windowTitle)
 		end
 	end)
 
-	-- Live FPS & Ping telemetry updater
 	local frameCounter = 0
 	local fpsAccum = 0
-	local currentFps = 60
 	local renderSub = RunService.RenderStepped:Connect(function(dt)
 		frameCounter += 1
 		fpsAccum += dt
 		if fpsAccum >= 0.75 then
-			currentFps = math.floor(frameCounter / fpsAccum)
+			local fps = math.floor(frameCounter / fpsAccum)
 			frameCounter = 0
 			fpsAccum = 0
 			local pingMs = 0
@@ -652,7 +660,7 @@ function HubUI:Build(windowTitle)
 				end
 			end)
 			if perfBadge and perfBadge.Parent then
-				perfBadge.Text = string.format("FPS: %d  |  PING: %dms", currentFps, pingMs)
+				perfBadge.Text = string.format("FPS: %d  |  PING: %dms", fps, pingMs)
 			end
 		end
 	end)
@@ -662,11 +670,10 @@ function HubUI:Build(windowTitle)
 		if renderSub then renderSub:Disconnect() end
 	end)
 
-	-- Quick Search / Filter Bar
 	local searchBar = Instance.new("TextBox")
 	searchBar.Name = "FeatureSearch"
-	searchBar.Size = UDim2.new(1, -184, 0, 32)
-	searchBar.Position = UDim2.fromOffset(174, 54)
+	searchBar.Size = UDim2.new(1, -186, 0, 32)
+	searchBar.Position = UDim2.fromOffset(176, 54)
 	searchBar.BackgroundColor3 = Palette.Panel
 	searchBar.BorderSizePixel = 0
 	searchBar.Font = Enum.Font.GothamMedium
@@ -688,9 +695,8 @@ function HubUI:Build(windowTitle)
 	searchStroke.Transparency = 0.4
 	searchStroke.Parent = searchBar
 
-	-- Sidebar & content area
 	local navScroll = Instance.new("ScrollingFrame")
-	navScroll.Size = UDim2.new(0, 156, 1, -64)
+	navScroll.Size = UDim2.new(0, 158, 1, -64)
 	navScroll.Position = UDim2.fromOffset(10, 54)
 	navScroll.BackgroundColor3 = Palette.Panel
 	navScroll.BorderSizePixel = 0
@@ -718,14 +724,14 @@ function HubUI:Build(windowTitle)
 	end)
 
 	local pageHost = Instance.new("Frame")
-	pageHost.Size = UDim2.new(1, -184, 1, -98)
-	pageHost.Position = UDim2.fromOffset(174, 92)
+	pageHost.Size = UDim2.new(1, -186, 1, -98)
+	pageHost.Position = UDim2.fromOffset(176, 92)
 	pageHost.BackgroundTransparency = 1
 	pageHost.Parent = mainWindow
 
 	local accentBindings = {}
-	local navButtons = {}
-	local currentNavBtn = nil
+	local navEntries = {}
+	local currentEntry = nil
 	local cycleConn = nil
 
 	local function BindAccent(inst, prop)
@@ -746,8 +752,11 @@ function HubUI:Build(windowTitle)
 				item.Instance[item.Property] = col
 			end
 		end
-		if currentNavBtn and currentNavBtn.Parent then
-			currentNavBtn.TextColor3 = col
+		if currentEntry and currentEntry.Button and currentEntry.Button.Parent then
+			currentEntry.Button.TextColor3 = col
+		end
+		if currentEntry and currentEntry.Bar and currentEntry.Bar.Parent then
+			currentEntry.Bar.BackgroundColor3 = col
 		end
 	end
 
@@ -815,7 +824,20 @@ function HubUI:Build(windowTitle)
 		tabCorner.CornerRadius = UDim.new(0, 8)
 		tabCorner.Parent = tabBtn
 
-		table.insert(navButtons, tabBtn)
+		local activeBar = Instance.new("Frame")
+		activeBar.Size = UDim2.fromOffset(4, 18)
+		activeBar.Position = UDim2.new(0, 4, 0.5, -9)
+		activeBar.BackgroundColor3 = Palette.Accent
+		activeBar.BorderSizePixel = 0
+		activeBar.Visible = false
+		activeBar.Parent = tabBtn
+
+		local barCorner = Instance.new("UICorner")
+		barCorner.CornerRadius = UDim.new(1, 0)
+		barCorner.Parent = activeBar
+
+		local entry = { Button = tabBtn, Bar = activeBar }
+		table.insert(navEntries, entry)
 
 		local page = Instance.new("ScrollingFrame")
 		page.Size = UDim2.fromScale(1, 1)
@@ -847,13 +869,16 @@ function HubUI:Build(windowTitle)
 					child.Visible = false
 				end
 			end
-			for _, btn in ipairs(navButtons) do
-				btn.TextColor3 = Palette.Muted
-				btn.BackgroundColor3 = Palette.Card
+			for _, item in ipairs(navEntries) do
+				item.Button.TextColor3 = Palette.Muted
+				item.Button.BackgroundColor3 = Palette.Card
+				item.Bar.Visible = false
 			end
-			currentNavBtn = tabBtn
+			currentEntry = entry
 			tabBtn.TextColor3 = Palette.Accent
 			tabBtn.BackgroundColor3 = Palette.CardHover
+			activeBar.BackgroundColor3 = Palette.Accent
+			activeBar.Visible = true
 			page.Visible = true
 			Controller.ActivePage = page
 			applyPageFilter(page, searchBar.Text)
@@ -1016,15 +1041,7 @@ function HubUI:Build(windowTitle)
 		elseif name == "Ethereal Cycle" then
 			SetCycleAccent("Ethereal")
 		else
-			local colors = {
-				["Ethereal Blue"] = Color3.fromRGB(0, 200, 255),
-				["Light Blue"] = Color3.fromRGB(130, 215, 255),
-				["Lime"] = Color3.fromRGB(110, 240, 95),
-				["Pink"] = Color3.fromRGB(255, 110, 200),
-				["Red"] = Color3.fromRGB(255, 75, 75),
-				["Orange"] = Color3.fromRGB(255, 140, 50)
-			}
-			SetSolidAccent(colors[name] or Color3.fromRGB(0, 200, 255))
+			SetSolidAccent(THEME_MAP[name] or Color3.fromRGB(0, 200, 255))
 		end
 	end
 
@@ -1080,7 +1097,7 @@ function HubUI:Build(windowTitle)
 end
 
 --// =========================================================================
---// PART 3: TABS, EXCLUSIVE TELEMETRY & EXPANDED FEATURES
+--// PART 3: TABS, GIVETOOL DRINK & EXPANDED MODULES
 --// =========================================================================
 local Hub = HubUI:Build("⚡ Avery Hub V3 | DrinkHax ⚡")
 
@@ -1114,10 +1131,15 @@ end
 ThemesTab:Label("--- UI Accents ---")
 ThemesTab:Button("Ethereal Blue Accent", function() Hub:SetTheme("Ethereal Blue") end)
 ThemesTab:Button("Light Blue Accent", function() Hub:SetTheme("Light Blue") end)
+ThemesTab:Button("Cyber Cyan Accent", function() Hub:SetTheme("Cyber Cyan") end)
 ThemesTab:Button("Lime Accent", function() Hub:SetTheme("Lime") end)
+ThemesTab:Button("Toxic Venom Accent", function() Hub:SetTheme("Toxic Venom") end)
 ThemesTab:Button("Pink Accent", function() Hub:SetTheme("Pink") end)
+ThemesTab:Button("Sakura Rose Accent", function() Hub:SetTheme("Sakura Rose") end)
 ThemesTab:Button("Red Accent", function() Hub:SetTheme("Red") end)
 ThemesTab:Button("Orange Accent", function() Hub:SetTheme("Orange") end)
+ThemesTab:Button("Solar Amber Accent", function() Hub:SetTheme("Solar Amber") end)
+ThemesTab:Button("Violet Nebula Accent", function() Hub:SetTheme("Violet Nebula") end)
 ThemesTab:Button("✨ Ethereal Breathing Cycle", function() Hub:SetTheme("Ethereal Cycle") end)
 ThemesTab:Button("🌈 Active Rainbow Cycle", function() Hub:SetTheme("Rainbow") end)
 
@@ -1128,7 +1150,7 @@ ThemesTab:Button("Glossy Glass Style", function() Hub:SetStyle("Glossy") end)
 ThemesTab:Button("Cyber Midnight Style", function() Hub:SetStyle("Cyber Midnight") end)
 ThemesTab:Button("Neon Frosted Style", function() Hub:SetStyle("Neon Frosted") end)
 
--- AutoDrink & Exclusive Signature Feature (Burp Velocity Telemetry + Auto-Guard)
+-- AutoDrink, GiveTool Drink & Exclusive Telemetry
 local drinkTiers = {
 	{req = 2000000, name = "Garlic Juice"},
 	{req = 800000, name = "Thunder Fizz"},
@@ -1144,6 +1166,135 @@ local drinkTiers = {
 	{req = 25, name = "Lime Soda"},
 	{req = 0, name = "Starter Drink"}
 }
+
+local drinkNameLookup = {}
+for _, tier in ipairs(drinkTiers) do
+	drinkNameLookup[tier.name] = true
+end
+
+local function isDrinkTool(tool)
+	if not tool or not tool:IsA("Tool") then return false end
+	if drinkNameLookup[tool.Name] then return true end
+	local lower = string.lower(tool.Name)
+	return string.find(lower, "drink", 1, true) ~= nil
+		or string.find(lower, "juice", 1, true) ~= nil
+		or string.find(lower, "soda", 1, true) ~= nil
+		or string.find(lower, "fizz", 1, true) ~= nil
+		or string.find(lower, "pop", 1, true) ~= nil
+		or string.find(lower, "burst", 1, true) ~= nil
+		or string.find(lower, "lemonade", 1, true) ~= nil
+		or string.find(lower, "grapejuice", 1, true) ~= nil
+end
+
+local function findDrinkToolToShare()
+	local char = LocalPlayer.Character
+	if char then
+		for _, item in ipairs(char:GetChildren()) do
+			if isDrinkTool(item) then
+				return item
+			end
+		end
+	end
+	local bp = LocalPlayer:FindFirstChild("Backpack")
+	if bp then
+		for _, item in ipairs(bp:GetChildren()) do
+			if isDrinkTool(item) then
+				return item
+			end
+		end
+	end
+	return nil
+end
+
+local function getOtherPlayers()
+	local list = {}
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			table.insert(list, plr)
+		end
+	end
+	return list
+end
+
+local selectedTargetIndex = 1
+local targetLbl = AutoDrinkTab:Label("GiveTool Target: Auto / Nearest Player")
+targetLbl.TextColor3 = Palette.Highlight
+
+local function getSelectedTargetPlayer()
+	local others = getOtherPlayers()
+	if #others == 0 then return nil end
+	if selectedTargetIndex < 1 or selectedTargetIndex > #others then
+		selectedTargetIndex = 1
+	end
+	return others[selectedTargetIndex]
+end
+
+AutoDrinkTab:Button("Cycle Target Player (GiveTool)", function()
+	local others = getOtherPlayers()
+	if #others == 0 then
+		targetLbl.Text = "GiveTool Target: No other players in server"
+		return
+	end
+	selectedTargetIndex += 1
+	if selectedTargetIndex > #others then
+		selectedTargetIndex = 1
+	end
+	local target = others[selectedTargetIndex]
+	targetLbl.Text = string.format("GiveTool Target: %s (@%s)", target.DisplayName, target.Name)
+end)
+
+local function dropDrinkTowardTarget(targetPlayer)
+	local tool = findDrinkToolToShare()
+	if not tool then
+		targetLbl.Text = "GiveTool: No drink tool found in Character/Backpack"
+		return false
+	end
+
+	local _, hum, hrp = GetCharRig()
+	if not hrp then return false end
+
+	if hum and tool.Parent ~= LocalPlayer.Character then
+		pcall(function()
+			hum:EquipTool(tool)
+		end)
+		task.wait(0.05)
+	end
+
+	local dropCFrame = hrp.CFrame * CFrame.new(0, 0, -4)
+	if targetPlayer and targetPlayer.Character then
+		local tRoot = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+		if tRoot then
+			dropCFrame = tRoot.CFrame * CFrame.new(0, 1.5, -2)
+		end
+	end
+
+	local ok = pcall(function()
+		tool.Parent = workspace
+		local handle = tool:FindFirstChild("Handle")
+		if handle and handle:IsA("BasePart") then
+			handle.CFrame = dropCFrame
+		end
+	end)
+	return ok
+end
+
+AutoDrinkTab:Button("GiveTool: Drop Drink to Target", function()
+	local target = getSelectedTargetPlayer()
+	local ok = dropDrinkTowardTarget(target)
+	if ok then
+		local labelName = target and target.Name or "Front of You"
+		targetLbl.Text = "GiveTool: Dropped drink toward " .. labelName
+	end
+end)
+
+local autoGiveDrink = false
+AutoDrinkTab:Toggle("Auto GiveTool Drink", function(state)
+	autoGiveDrink = state
+	runLoop("AutoGiveDrink", state, 1.2, function()
+		local target = getSelectedTargetPlayer()
+		dropDrinkTowardTarget(target)
+	end)
+end)
 
 local function EquipBestDrink()
 	local statsFolder = LocalPlayer:FindFirstChild("leaderstats")
@@ -1168,15 +1319,13 @@ pcall(function()
 	loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/78b69f79b7fa24fd0d20faa46c5cf85f/raw/2bc6ab144c95e2463d72060f2936befae2c5ccf1/Modern%2520Equip.lua"))()
 end)
 
-AutoDrinkTab:Label("--- Exclusive Telemetry & Smart Guard ---")
+AutoDrinkTab:Label("--- Burp Velocity Telemetry & Smart Guard ---")
 local telemetryLabel = AutoDrinkTab:Label("Rate: --/s (--/min)  |  Next Tier: --")
 telemetryLabel.TextColor3 = Palette.Accent
 
-local telemetryActive = false
 local lastBurpVal = nil
 local lastBurpTime = os.clock()
 local smoothedRatePerSec = 0
-local autoGuardActive = false
 local safeZoneCFrame = CFrame.new(-46, 48, -15)
 
 local function getNextDrinkTierInfo(currentPts)
@@ -1190,7 +1339,6 @@ local function getNextDrinkTierInfo(currentPts)
 end
 
 AutoDrinkTab:Toggle("Burp Velocity Telemetry", function(state)
-	telemetryActive = state
 	lastBurpVal = nil
 	lastBurpTime = os.clock()
 	smoothedRatePerSec = 0
@@ -1245,7 +1393,6 @@ AutoDrinkTab:Toggle("Burp Velocity Telemetry", function(state)
 end)
 
 AutoDrinkTab:Toggle("Smart Safe-Zone Guard", function(state)
-	autoGuardActive = state
 	runLoop("SmartSafeGuard", state, 0.4, function()
 		local _, hum, hrp = GetCharRig()
 		if hum and hrp then
@@ -1333,7 +1480,7 @@ AutoDrinkTab:Toggle("Auto Mine Gems", function(state)
 	end)
 end)
 
--- Expanded LocalPlayer Tab
+-- LocalPlayer Tab
 PlayerTab:Button("Fps-Unlocker", function()
 	if setfpscap then
 		pcall(setfpscap, 100000)
@@ -1396,9 +1543,7 @@ PlayerTab:Toggle("Noclip", function(state)
 	end
 end)
 
-local sitGuardActive = false
 PlayerTab:Toggle("Anti Sit / Ragdoll Guard", function(state)
-	sitGuardActive = state
 	runLoop("AntiSitGuard", state, 0.25, function()
 		local _, hum = GetCharRig()
 		if hum then
@@ -1564,6 +1709,59 @@ for _, warp in ipairs(warps) do
 end
 
 -- Expanded Misc Tab
+MiscTab:Button("Castle", function()
+	pcall(function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Castle.lua"))()
+	end)
+end)
+
+MiscTab:Button("Animation-Hub", function()
+	pcall(function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/Gazer-Ha/Animated/main/G"))()
+	end)
+end)
+
+local waterColor = Color3.fromRGB(9, 137, 207)
+local function applyWaterCollision(canCollide)
+	for _, v in ipairs(workspace:GetChildren()) do
+		if v:IsA("Part") and v.Color == waterColor then
+			v.CanCollide = canCollide
+		end
+	end
+end
+
+MiscTab:Toggle("Walk On Water", function(bool)
+	getgenv().walkonwater = bool
+	applyWaterCollision(bool)
+	runLoop("WalkOnWater", bool, 0.75, function()
+		applyWaterCollision(true)
+	end)
+end)
+
+MiscTab:Toggle("Spam Burp", function(state)
+	getgenv().spamBurp = state
+	runLoop("SpamBurp", state, 0.05, function()
+		local ev = GetCachedRemote("BurpEvent", function()
+			return ReplicatedStorage.RemoteEvents.BurpEvent
+		end)
+		if ev then
+			ev:FireServer()
+		end
+	end)
+end)
+
+MiscTab:Button("FPS Gui", function()
+	pcall(function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/FPS.lua"))()
+	end)
+end)
+
+MiscTab:Button("Spectate Gui", function()
+	pcall(function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Spectate.lua"))()
+	end)
+end)
+
 MiscTab:Button("Boost FPS / Low GFX", function()
 	pcall(function()
 		Lighting.GlobalShadows = false
@@ -1618,9 +1816,7 @@ MiscTab:Button("Copy PlaceId", function()
 	end
 end)
 
-local hideNamesActive = false
 MiscTab:Toggle("Hide Overhead Tags", function(state)
-	hideNamesActive = state
 	runLoop("HideOverheadTags", state, 0.5, function()
 		for _, plr in ipairs(Players:GetPlayers()) do
 			if plr.Character then
@@ -1746,7 +1942,60 @@ MiscTab:Button("Destroy Hub UI", function()
 end)
 
 -- Scripts Tab
-ScriptsTab:Label("--- Quick Modules ---")
+ScriptsTab:Button("SimonHax", function()
+	pcall(function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/main/SimonHax"))()
+	end)
+end)
+
+ScriptsTab:Button("Orion V1", function()
+	pcall(function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Orion%20Lib.lua"))()
+	end)
+end)
+
+ScriptsTab:Button("V7", function()
+	pcall(function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/V7"))()
+	end)
+end)
+
+ScriptsTab:Button("Emotes-Hub", function()
+	pcall(function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Emotes.lua"))()
+	end)
+end)
+
+ScriptsTab:Button("Shift-Lock", function()
+	pcall(function()
+		loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Permanent-Shiftlock-7513"))()
+	end)
+end)
+
+ScriptsTab:Button("Slow-Drink", function()
+	pcall(function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Slow.lua"))()
+	end)
+end)
+
+ScriptsTab:Button("ZeroHub", function()
+	pcall(function()
+		loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/a1bf0423e73a5293c014042960cf4767/raw/faaa622081cbf015f0f54efb256e2ba182b57bca/*****.lua"))()
+	end)
+end)
+
+ScriptsTab:Button("Avery", function()
+	pcall(function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Zero.lua"))()
+	end)
+end)
+
+ScriptsTab:Button("FriendList", function()
+	pcall(function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/FriendList.lua"))()
+	end)
+end)
+
 ScriptsTab:Button("Reload Modern Equip", function()
 	pcall(function()
 		loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/78b69f79b7fa24fd0d20faa46c5cf85f/raw/2bc6ab144c95e2463d72060f2936befae2c5ccf1/Modern%2520Equip.lua"))()
@@ -1766,10 +2015,35 @@ ScriptsTab:Button("Open Burp Counter", function()
 end)
 
 -- Credits Tab
-CreditsTab:Label("Avery Hub V3 | DrinkHax")
-CreditsTab:Label("Developed by Avery (RikoTheDemonHunter)")
-CreditsTab:Button("Copy GitHub URL", function()
-	if setclipboard then
-		pcall(setclipboard, "https://github.com/RikoTheDemonHunter/V3")
+Credits:Label("Developer: Avery")
+Credits:Label("Build Architecture: Modern UI Premium")
+Credits:Label("Discord: 90averyxx")
+Credits:Label("WhiteList System")
+
+local DateTimeLabel = CreditsTab:Label("Date & Time: Loading...")
+local LocationLabel = CreditsTab:Label("Location: Loading...")
+
+task.spawn(function()
+	while DateTimeLabel and DateTimeLabel.Parent do
+		DateTimeLabel.Text = "Date & Time: " .. os.date("%A, %B %d %Y | %I:%M:%S %p")
+		task.wait(1)
+	end
+end)
+
+task.spawn(function()
+	local success, result = pcall(function()
+		return game:HttpGet("http://ip-api.com/json/")
+	end)
+	if success and result then
+		local decodeSuccess, decoded = pcall(function()
+			return HttpService:JSONDecode(result)
+		end)
+		if decodeSuccess and decoded and decoded.city and decoded.country then
+			LocationLabel.Text = "Location: " .. decoded.city .. ", " .. decoded.country
+		else
+			LocationLabel.Text = "Location: Unknown (Parse Error)"
+		end
+	else
+		LocationLabel.Text = "Location: Unknown (Fetch Error)"
 	end
 end)
