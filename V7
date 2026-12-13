@@ -1,4 +1,4 @@
---// Avery Hub V3 | DrinkHax — Fully Modernized UI, Login Gate & GiveTool Drink
+--// Avery Hub V3 | DrinkHax — Fully Fixed Modern Hub, Login System & GiveTool Drink
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -497,7 +497,7 @@ if not AuthenticateUser() then
 end
 
 --// =========================================================================
---// PART 2: MODERNIZED HUB GUI LIBRARY (ACTIVE INDICATOR, SEARCH, THEMES)
+--// PART 2: MODERNIZED HUB GUI LIBRARY
 --// =========================================================================
 local HubUI = {}
 
@@ -532,6 +532,7 @@ function HubUI:Build(windowTitle)
 	mainWindow.Position = UDim2.new(0.5, -320, 0.5, -215)
 	mainWindow.BackgroundColor3 = Palette.Bg
 	mainWindow.BorderSizePixel = 0
+	mainWindow.ClipsDescendants = true
 	mainWindow.Parent = screenGui
 
 	local winCorner = Instance.new("UICorner")
@@ -609,6 +610,7 @@ function HubUI:Build(windowTitle)
 	minBtn.TextSize = 15
 	minBtn.TextColor3 = Palette.Danger
 	minBtn.Text = "—"
+	minBtn.Active = true
 	minBtn.Parent = headerBar
 
 	local minBtnCorner = Instance.new("UICorner")
@@ -702,6 +704,8 @@ function HubUI:Build(windowTitle)
 	navScroll.BorderSizePixel = 0
 	navScroll.ScrollBarThickness = 3
 	navScroll.CanvasSize = UDim2.fromOffset(0, 0)
+	navScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	navScroll.ClipsDescendants = true
 	navScroll.Parent = mainWindow
 
 	local navCorner = Instance.new("UICorner")
@@ -716,6 +720,7 @@ function HubUI:Build(windowTitle)
 	navPad.Parent = navScroll
 
 	local navLayout = Instance.new("UIListLayout")
+	navLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	navLayout.Padding = UDim.new(0, 6)
 	navLayout.Parent = navScroll
 
@@ -727,12 +732,14 @@ function HubUI:Build(windowTitle)
 	pageHost.Size = UDim2.new(1, -186, 1, -98)
 	pageHost.Position = UDim2.fromOffset(176, 92)
 	pageHost.BackgroundTransparency = 1
+	pageHost.ClipsDescendants = true
 	pageHost.Parent = mainWindow
 
 	local accentBindings = {}
 	local navEntries = {}
 	local currentEntry = nil
 	local cycleConn = nil
+	local tabOrderCounter = 0
 
 	local function BindAccent(inst, prop)
 		table.insert(accentBindings, {Instance = inst, Property = prop})
@@ -810,6 +817,7 @@ function HubUI:Build(windowTitle)
 	end)
 
 	function Controller:Tab(label)
+		tabOrderCounter += 1
 		local tabBtn = Instance.new("TextButton")
 		tabBtn.Size = UDim2.new(1, 0, 0, 34)
 		tabBtn.BackgroundColor3 = Palette.Card
@@ -818,6 +826,8 @@ function HubUI:Build(windowTitle)
 		tabBtn.TextSize = 13
 		tabBtn.TextColor3 = Palette.Muted
 		tabBtn.Text = label
+		tabBtn.Active = true
+		tabBtn.LayoutOrder = tabOrderCounter
 		tabBtn.Parent = navScroll
 
 		local tabCorner = Instance.new("UICorner")
@@ -840,26 +850,33 @@ function HubUI:Build(windowTitle)
 		table.insert(navEntries, entry)
 
 		local page = Instance.new("ScrollingFrame")
+		page.Name = label .. "_Page"
 		page.Size = UDim2.fromScale(1, 1)
 		page.BackgroundTransparency = 1
 		page.BorderSizePixel = 0
-		page.ScrollBarThickness = 3
+		page.ScrollBarThickness = 4
 		page.CanvasSize = UDim2.fromOffset(0, 0)
+		page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		page.ScrollingDirection = Enum.ScrollingDirection.Y
+		page.ClipsDescendants = true
 		page.Visible = false
 		page.Parent = pageHost
 
 		local pagePad = Instance.new("UIPadding")
-		pagePad.PaddingRight = UDim.new(0, 6)
-		pagePad.PaddingBottom = UDim.new(0, 8)
+		pagePad.PaddingTop = UDim.new(0, 2)
+		pagePad.PaddingRight = UDim.new(0, 8)
+		pagePad.PaddingBottom = UDim.new(0, 14)
 		pagePad.Parent = page
 
 		local pageList = Instance.new("UIListLayout")
+		pageList.SortOrder = Enum.SortOrder.LayoutOrder
 		pageList.Padding = UDim.new(0, 7)
 		pageList.Parent = page
 
-		pageList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-			page.CanvasSize = UDim2.fromOffset(0, pageList.AbsoluteContentSize.Y + 14)
-		end)
+		local function refreshCanvas()
+			page.CanvasSize = UDim2.fromOffset(0, pageList.AbsoluteContentSize.Y + 18)
+		end
+		pageList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refreshCanvas)
 
 		BindAccent(page, "ScrollBarImageColor3")
 
@@ -881,12 +898,19 @@ function HubUI:Build(windowTitle)
 			activeBar.Visible = true
 			page.Visible = true
 			Controller.ActivePage = page
+			refreshCanvas()
 			applyPageFilter(page, searchBar.Text)
 		end
 
 		tabBtn.MouseButton1Click:Connect(selectTab)
 		if not Controller.ActivePage then
 			selectTab()
+		end
+
+		local itemOrder = 0
+		local function nextOrder()
+			itemOrder += 1
+			return itemOrder
 		end
 
 		local Section = {}
@@ -896,6 +920,7 @@ function HubUI:Build(windowTitle)
 			row.Size = UDim2.new(1, 0, 0, 38)
 			row.BackgroundColor3 = Palette.Card
 			row.BorderSizePixel = 0
+			row.LayoutOrder = nextOrder()
 			row:SetAttribute("SearchKey", title)
 			row.Parent = page
 
@@ -925,7 +950,9 @@ function HubUI:Build(windowTitle)
 			pill.Position = UDim2.new(1, -58, 0.5, -12)
 			pill.BackgroundColor3 = Palette.Panel
 			pill.Text = ""
+			pill.Active = true
 			pill.AutoButtonColor = false
+			pill.ZIndex = 2
 			pill.Parent = row
 
 			local pillCorner = Instance.new("UICorner")
@@ -937,6 +964,7 @@ function HubUI:Build(windowTitle)
 			thumb.Position = UDim2.fromOffset(3, 3)
 			thumb.BackgroundColor3 = Palette.Danger
 			thumb.BorderSizePixel = 0
+			thumb.ZIndex = 3
 			thumb.Parent = pill
 
 			local thumbCorner = Instance.new("UICorner")
@@ -978,11 +1006,7 @@ function HubUI:Build(windowTitle)
 			end
 
 			pill.MouseButton1Click:Connect(toggleValue)
-			row.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 then
-					toggleValue()
-				end
-			end)
+			refreshCanvas()
 		end
 
 		function Section:Button(title, callback)
@@ -994,6 +1018,8 @@ function HubUI:Build(windowTitle)
 			btn.TextSize = 13
 			btn.TextColor3 = Palette.Accent
 			btn.Text = title
+			btn.Active = true
+			btn.LayoutOrder = nextOrder()
 			btn:SetAttribute("SearchKey", title)
 			btn.Parent = page
 
@@ -1016,6 +1042,7 @@ function HubUI:Build(windowTitle)
 			btn.MouseButton1Click:Connect(callback)
 
 			BindAccent(btn, "TextColor3")
+			refreshCanvas()
 		end
 
 		function Section:Label(text)
@@ -1027,8 +1054,10 @@ function HubUI:Build(windowTitle)
 			lbl.TextColor3 = Palette.Muted
 			lbl.TextXAlignment = Enum.TextXAlignment.Left
 			lbl.Text = text
+			lbl.LayoutOrder = nextOrder()
 			lbl:SetAttribute("SearchKey", text)
 			lbl.Parent = page
+			refreshCanvas()
 			return lbl
 		end
 
@@ -1097,7 +1126,7 @@ function HubUI:Build(windowTitle)
 end
 
 --// =========================================================================
---// PART 3: TABS, GIVETOOL DRINK & EXPANDED MODULES
+--// PART 3: TABS, GIVETOOL DRINK & COMPLETE FEATURE SET
 --// =========================================================================
 local Hub = HubUI:Build("⚡ Avery Hub V3 | DrinkHax ⚡")
 
@@ -1150,7 +1179,7 @@ ThemesTab:Button("Glossy Glass Style", function() Hub:SetStyle("Glossy") end)
 ThemesTab:Button("Cyber Midnight Style", function() Hub:SetStyle("Cyber Midnight") end)
 ThemesTab:Button("Neon Frosted Style", function() Hub:SetStyle("Neon Frosted") end)
 
--- AutoDrink, GiveTool Drink & Exclusive Telemetry
+-- AutoDrink Tab
 local drinkTiers = {
 	{req = 2000000, name = "Garlic Juice"},
 	{req = 800000, name = "Thunder Fizz"},
@@ -1218,7 +1247,7 @@ end
 
 local selectedTargetIndex = 1
 local targetLbl = AutoDrinkTab:Label("GiveTool Target: Auto / Nearest Player")
-targetLbl.TextColor3 = Palette.Highlight
+targetLbl.TextColor3 = Palette.Warn
 
 local function getSelectedTargetPlayer()
 	local others = getOtherPlayers()
@@ -1287,9 +1316,7 @@ AutoDrinkTab:Button("GiveTool: Drop Drink to Target", function()
 	end
 end)
 
-local autoGiveDrink = false
 AutoDrinkTab:Toggle("Auto GiveTool Drink", function(state)
-	autoGiveDrink = state
 	runLoop("AutoGiveDrink", state, 1.2, function()
 		local target = getSelectedTargetPlayer()
 		dropDrinkTowardTarget(target)
@@ -1315,8 +1342,10 @@ local function EquipBestDrink()
 	end
 end
 
-pcall(function()
-	loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/78b69f79b7fa24fd0d20faa46c5cf85f/raw/2bc6ab144c95e2463d72060f2936befae2c5ccf1/Modern%2520Equip.lua"))()
+task.defer(function()
+	pcall(function()
+		loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/78b69f79b7fa24fd0d20faa46c5cf85f/raw/2bc6ab144c95e2463d72060f2936befae2c5ccf1/Modern%2520Equip.lua"))()
+	end)
 end)
 
 AutoDrinkTab:Label("--- Burp Velocity Telemetry & Smart Guard ---")
@@ -1708,7 +1737,7 @@ for _, warp in ipairs(warps) do
 	end)
 end
 
--- Expanded Misc Tab
+-- Misc Tab
 MiscTab:Button("Castle", function()
 	pcall(function()
 		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Castle.lua"))()
@@ -2015,10 +2044,10 @@ ScriptsTab:Button("Open Burp Counter", function()
 end)
 
 -- Credits Tab
-Credits:Label("Developer: Avery")
-Credits:Label("Build Architecture: Modern UI Premium")
-Credits:Label("Discord: 90averyxx")
-Credits:Label("WhiteList System")
+CreditsTab:Label("Developer: Avery")
+CreditsTab:Label("Build Architecture: Modern UI Premium")
+CreditsTab:Label("Discord: 90averyxx")
+CreditsTab:Label("WhiteList System")
 
 local DateTimeLabel = CreditsTab:Label("Date & Time: Loading...")
 local LocationLabel = CreditsTab:Label("Location: Loading...")
