@@ -1,4 +1,4 @@
-
+--// Avery Hub V3 | DrinkHax — Full Complete Script (Auth, UI, GiveTool, Fast Drink & Auto Drink)
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -219,9 +219,7 @@ local function FormatCompactNumber(num)
 	return tostring(math.floor(num))
 end
 
---// =========================================================================
---// PART 1: MODERNIZED LOGIN & VERIFICATION GATE
---// =========================================================================
+
 local function AuthenticateUser()
 	local root = GetGuiRoot()
 	local old = root:FindFirstChild("AveryHubAuth")
@@ -1458,6 +1456,20 @@ AutoDrinkTab:Toggle("Auto Collect Gem", function(state)
 	end)
 end)
 
+AutoDrinkTab:Toggle("Fast Drink", function(state)
+	getgenv().fastdrink = state
+	runLoop("FastDrink", state, 0, function()
+		local ev = GetCachedRemote("DrinkEvent", function()
+			return ReplicatedStorage.RemoteEvents.DrinkEvent
+		end)
+		if ev then
+			for _, drink in ipairs(drinkTiers) do
+				ev:FireServer(drink.name)
+			end
+		end
+	end)
+end)
+
 AutoDrinkTab:Toggle("Auto Drink", function(state)
 	getgenv().autodrink = state
 	runLoop("AutoDrink", state, 2.34, function()
@@ -1470,14 +1482,6 @@ AutoDrinkTab:Toggle("Auto Drink", function(state)
 			end
 		end
 	end)
-end)
-
-AutoDrinkTab:Toggle("Fast Drink", function(state)
-	if state then
-		pcall(function()
-			loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/v2.lua"))()
-		end)
-	end
 end)
 
 AutoDrinkTab:Toggle("Auto Equip Pickaxe", function(state)
@@ -2039,7 +2043,7 @@ ScriptsTab:Button("Open Burp Counter", function()
 	end)
 end)
 
-
+-- Credits Tab
 CreditsTab:Label("Developer: Avery")
 CreditsTab:Label("Build Architecture: Modern UI Premium")
 CreditsTab:Label("Discord: 90averyxx")
@@ -2066,6 +2070,42 @@ task.spawn(function()
 		if decodeSuccess and decoded and decoded.city and decoded.country then
 			LocationLabel.Text = "Location: " .. decoded.city .. ", " .. decoded.country
 		else
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
+local GuiService = game:GetService("GuiService")
+local Stats = game:GetService("Stats")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local CONFIG_FILE = "AveryHubConfig.json"
+local SWITCHER_URL = "https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/switcher.json"
+local BANLIST_URL = "https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Banlist.json"
+
+local Config = {}
+
+local function LoadConfig()
+	if isfile and readfile and pcall(isfile, CONFIG_FILE) then
+		local ok, raw = pcall(readfile, CONFIG_FILE)
+		if ok and type(raw) == "string" then
+			local decOk, decoded = pcall(function()
+				return HttpService:JSONDecode(raw)
+			end)
+			if decOk and type(decoded) == "table" then
+				Config = decoded
+			end
+		end
+	end
+end
+
+local function SaveConfig()
+	if writefile then
+
 			LocationLabel.Text = "Location: Unknown (Parse Error)"
 		end
 	else
