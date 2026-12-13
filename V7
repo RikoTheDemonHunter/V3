@@ -1279,31 +1279,54 @@ local function dropDrinkTowardTarget(targetPlayer)
 		return false
 	end
 
-	local _, hum, hrp = GetCharRig()
-	if not hrp then return false end
+	local char, hum, hrp = GetCharRig()
+	if not char or not hum or not hrp then return false end
 
-	if hum and tool.Parent ~= LocalPlayer.Character then
+	-- 1. Equip tool cleanly first (like Infinite Yield before dropping)
+	if tool.Parent ~= char then
 		pcall(function()
 			hum:EquipTool(tool)
 		end)
-		task.wait(0.05)
+		task.wait(0.15)
 	end
 
-	local dropCFrame = hrp.CFrame * CFrame.new(0, 0, -4)
-	if targetPlayer and targetPlayer.Character then
-		local tRoot = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
-		if tRoot then
-			dropCFrame = tRoot.CFrame * CFrame.new(0, 1.5, -2)
+	-- 2. Remove RightGrip / tool welds so Roblox drops it cleanly instead of snapping back
+	for _, desc in ipairs(tool:GetDescendants()) do
+		if desc:IsA("Weld") or desc:IsA("WeldConstraint") or desc:IsA("ManualWeld") then
+			if desc.Name == "RightGrip" or desc.Part0 == hrp or desc.Part1 == hrp then
+				pcall(function() desc:Destroy() end)
+			end
+		elseif desc:IsA("BasePart") then
+			desc.Anchored = false
+			desc.CanCollide = true
 		end
 	end
 
+	-- 3. Parent to workspace and apply a clean toss toward target (if present)
 	local ok = pcall(function()
 		tool.Parent = workspace
 		local handle = tool:FindFirstChild("Handle")
 		if handle and handle:IsA("BasePart") then
-			handle.CFrame = dropCFrame
+			handle.Anchored = false
+			handle.CanCollide = true
+			handle.CFrame = hrp.CFrame * CFrame.new(0, 1.5, -3)
+
+			if targetPlayer and targetPlayer.Character then
+				local tRoot = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+				if tRoot then
+					local delta = tRoot.Position - handle.Position
+					local flat = Vector3.new(delta.X, 0, delta.Z)
+					local speed = math.clamp(flat.Magnitude * 2.2, 10, 40)
+					local dir = flat.Magnitude > 0.01 and flat.Unit or hrp.CFrame.LookVector
+					handle.AssemblyLinearVelocity = (dir * speed) + Vector3.new(0, 12, 0)
+					return
+				end
+			end
+
+			handle.AssemblyLinearVelocity = (hrp.CFrame.LookVector * 14) + Vector3.new(0, 10, 0)
 		end
 	end)
+
 	return ok
 end
 
