@@ -665,7 +665,7 @@ Themes:Button("Glossy Glass Style", function() Library:SetStyle("Glossy") end)
 
 local drinkTier = {
 	{req = 5500, name = "Golden Gulp"}, {req = 1400, name = "Kraken Kola"},
-	{req = 550000, name =  "Dragon Breath"}, {req = 190000, name = "Phantom Fizz"},
+	{req = 55000, name =  "Dragon Breath"}, {req = 19000, name = "Phantom Fizz"},
 	{req = 3000000, name = "Nebula Nectar"}, {req = 750000, name = "Glitch Cola"},
 	{req = 1800000, name =  "Black Hole Pop"}, {req = 8000000, name = "Supernova Soda"},
 	{req = 7000000, name =  "Infinity Fizz"}, {req = 36000000, name = "Angel Fizz"},
