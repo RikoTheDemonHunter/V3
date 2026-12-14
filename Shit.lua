@@ -663,6 +663,9 @@ Themes:Button("Default Opaque Style", function() Library:SetStyle("Default") end
 Themes:Button("Transparent Style", function() Library:SetStyle("Transparent") end)
 Themes:Button("Glossy Glass Style", function() Library:SetStyle("Glossy") end)
 
+local Players = game:GetService("Players")
+local localPlayer = Players.LocalPlayer
+
 local drinkTier = {
 	{req = 5500, name = "Golden Gulp"}, {req = 1400, name = "Kraken Kola"},
 	{req = 55000, name =  "Dragon Breath"}, {req = 19000, name = "Phantom Fizz"},
@@ -678,6 +681,79 @@ local drinkTier = {
 	{req = 0, name = "Starter Drink"},
 }
 
+-- Sort highest `req` to lowest `req` automatically at startup
+table.sort(drinkTier, function(a, b)
+	return a.req > b.req
+end)
+
+local function findTool(container: Instance?, toolName: string): Tool?
+	if not container then
+		return nil
+	end
+	for _, child in ipairs(container:GetChildren()) do
+		if child:IsA("Tool") and child.Name == toolName then
+			return child
+		end
+	end
+	return nil
+end
+
+-- Picks the highest-req drink you qualify for AND actually own in Backpack/Character
+local function getBestAvailableDrink(currentDrinks: number, character: Model, backpack: Backpack): (string, Tool?)
+	for _, tier in ipairs(drinkTier) do
+		if currentDrinks >= tier.req then
+			local tool = findTool(character, tier.name) or findTool(backpack, tier.name)
+			if tool then
+				return tier.name, tool
+			end
+		end
+	end
+	return "Starter Drink", nil
+end
+
+local function startStableAutoFarmer()
+	local leaderstats = localPlayer:WaitForChild("leaderstats", 15)
+	local drinksStat = leaderstats and leaderstats:WaitForChild("Drinks", 15)
+
+	while true do
+		local dynamicWait = 1.0
+
+		if not leaderstats then
+			leaderstats = localPlayer:FindFirstChild("leaderstats")
+		end
+		if leaderstats and not drinksStat then
+			drinksStat = leaderstats:FindFirstChild("Drinks")
+		end
+
+		local character = localPlayer.Character
+		local backpack = localPlayer:FindFirstChildOfClass("Backpack")
+
+		if character and backpack and drinksStat and drinksStat:IsA("ValueBase") and typeof(drinksStat.Value) == "number" then
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+
+			if humanoid and humanoid.Health > 0 then
+				local targetName, targetTool = getBestAvailableDrink(drinksStat.Value, character, backpack)
+				local equippedTool = character:FindFirstChildOfClass("Tool")
+
+				if equippedTool and equippedTool.Name == targetName then
+					equippedTool:Activate()
+					dynamicWait = 0.25
+				elseif targetTool then
+					if equippedTool then
+						humanoid:UnequipTools()
+						task.wait(0.05)
+					end
+					humanoid:EquipTool(targetTool)
+					dynamicWait = 0.2
+				end
+			end
+		end
+
+		task.wait(dynamicWait)
+	end
+end
+
+task.spawn(startStableAutoFarmer)
 local function RunAutoEquipEngine()
 	local stats = player:FindFirstChild("leaderstats")
 	local burpPoints = stats and stats:FindFirstChild("Burp points") and stats["Burp points"].Value or 0
