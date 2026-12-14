@@ -700,8 +700,7 @@ pcall(function()
 	loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/78b69f79b7fa24fd0d20faa46c5cf85f/raw/2bc6ab144c95e2463d72060f2936befae2c5ccf1/Modern%2520Equip.lua"))()
 end)
 
-AutoFarm:Toggle("Auto Prestige", function(state)
-     if state then
+AutoFarm:Button("Auto Prestige", function()
 		getgenv().prestige = state
 	while getgenv().prestige do
 		ReplicatedStorage.RemoteEvents.PrestigeEvent:FireServer()
