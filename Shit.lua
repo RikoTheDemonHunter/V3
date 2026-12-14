@@ -1031,7 +1031,8 @@ local drinkTier = {
 	{req = 36000000, name = "Angel Fizz"},
 	{req = 70000000, name = "Infinity Fizz"},
 }
-local function RunAutoEquipEngine()
+
+	local function RunAutoEquipEngine()
 	local stats = player:FindFirstChild("leaderstats")
 	local burpPoints = stats and stats:FindFirstChild("Burp points") and stats["Burp points"].Value or 0
 	local bp = player:FindFirstChild("Backpack")
