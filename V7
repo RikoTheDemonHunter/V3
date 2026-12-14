@@ -666,52 +666,86 @@ Themes:Button("Glossy Glass Style", function() Library:SetStyle("Glossy") end)
 local Players = game:GetService("Players")
 local player = Players.LocalPlayer
 
-local drinkTier = {
-	{req = 2000000, name = "Garlic Juice"}, {req = 800000, name = "Thunder Fizz"},
-	{req = 250000, name = "Omega Burp Juice"}, {req = 90000, name = "Atomic Drink"},
-	{req = 32500, name = "Lava Lemonade"}, {req = 12000, name = "Swamp Soda"},
-	{req = 4500, name = "Bubblegum Pop"}, {req = 1800, name = "Frosty Fizz"},
-	{req = 750, name = "Bubbly Grapejuice"}, {req = 300, name = "Pineapple Pop"},
-	{req = 100, name = "Berry Burst"}, {req = 25, name = "Lime Soda"},
-	{req = 0, name = "Starter Drink"}
+
+local DRINK_PROGRESSION = {
+	"Starter Drink",
+	"Lime Soda",
+	"Berry Burst",
+	"Pineapple Pop",
+	"Bubbly Grapejuice",
+	"Frosty Fizz",
+	"Kraken Kola",
+	"Bubblegum Pop",
+	"Golden Gulp",
+	"Swamp Soda",
+	"Phantom Fizz",
+	"Lava Lemonade",
+	"Dragon Breath",
+	"Atomic Drink",
+	"Omega Burp Juice",
+	"Thunder Fizz",
+	"Glitch Cola",
+	"Garlic Juice",
+	"Nebula Nectar",
+	"Infinity Fizz",
+	"Supernova Soda",
+	"Black Hole Pop",
+	"Angel Fizz",
 }
 
--- Build a lookup map of known drink names so newly added update drinks can be detected automatically
-local knownDrinks = {}
-for _, drink in ipairs(drinkTier) do
-	knownDrinks[drink.name] = true
+local drinkRank = {}
+for rank, name in ipairs(DRINK_PROGRESSION) do
+	drinkRank[name] = rank
+end
+
+local DRINK_KEYWORDS = {
+	"drink", "soda", "fizz", "juice", "pop", "cola", "nectar", "breath", "gulp"
+}
+
+local function isDrinkTool(tool)
+	if not tool or not tool:IsA("Tool") then
+		return false
+	end
+
+	if drinkRank[tool.Name] then
+		return true
+	end
+
+	local lowerName = string.lower(tool.Name)
+	for _, word in ipairs(DRINK_KEYWORDS) do
+		if string.find(lowerName, word, 1, true) then
+			return true
+		end
+	end
+
+	return false
 end
 
 local function RunAutoEquipEngine()
-	local stats = player:FindFirstChild("leaderstats")
-	local burpPoints = stats and stats:FindFirstChild("Burp points") and stats["Burp points"].Value or 0
 	local bp = player:FindFirstChild("Backpack")
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 
 	if not bp or not hum or hum.Health <= 0 then return end
 
+	local bestTool = nil
+	local bestRank = -1
 
 	for _, container in ipairs({ char, bp }) do
 		for _, item in ipairs(container:GetChildren()) do
-			if item:IsA("Tool") and not knownDrinks[item.Name] then
-				if item.Parent == bp then
-					hum:EquipTool(item)
+			if isDrinkTool(item) then
+				-- Known drink gets its rank; brand-new update drink gets math.huge so it wins automatically
+				local rank = drinkRank[item.Name] or math.huge
+				if rank >= bestRank then
+					bestRank = rank
+					bestTool = item
 				end
-				return
 			end
 		end
 	end
 
-	
-	for _, drink in ipairs(drinkTier) do
-		if burpPoints >= drink.req or bp:FindFirstChild(drink.name) or char:FindFirstChild(drink.name) then
-			local target = bp:FindFirstChild(drink.name)
-			if target then
-				hum:EquipTool(target)
-			end
-			break
-		end
+	if bestTool and bestTool.Parent == bp then
+		hum:EquipTool(bestTool)
 	end
 end
 
