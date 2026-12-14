@@ -672,69 +672,66 @@ AutoFarm:Toggle("Auto Collect Gem", function(v)
 	end
 end)
 
--- Reworked Fast Drink & Auto Drink with all drinks
-local drinkList = {
-	"Starter Drink",
-	"Lime Soda",
-	"Berry Burst",
-	"Pineapple Pop",
-	"Bubbly Grapejuice",
-	"Frosty Fizz",
-	"Bubblegum Pop",
-	"Kraken Kola",
-	"Bubblegum Pop",
-	"Golden Gulp",
-	"Swamp Soda",
-	"Phantom Fizz",
-	"Lava Lemonade",
-	"Dragon Breath",
-	"Atomic Drink",
-	"Omega Burp Juice",
-	"Lava Lemonade",
-	"Glitch Cola",
-	"Thunder Fizz",
-	"Black Hole Pop",
-	"Garlic Juice",
-	"Nebula Nectar",
-	"Infinity Fizz",
-	"Supernova Soda",
-	"Angel Fizz",
-}
-
-local runningFastDrink = false
-AutoFarm:Toggle("Fast Drink", function(v)
-	getgenv().fastdrink = v
-	if v and not runningFastDrink then
-		runningFastDrink = true
-		task.spawn(function()
-			local drinkEvent = game:GetService("ReplicatedStorage").RemoteEvents.DrinkEvent
-			while getgenv().fastdrink do
-				for _, drinkName in ipairs(drinkList) do
-					drinkEvent:FireServer(drinkName)
-				end
-				task.wait()
-			end
-			runningFastDrink = false
-		end)
-	end
-end)
-
-local runningAutoDrink = false
 AutoFarm:Toggle("Auto Drink", function(v)
-	getgenv().autodrink = v
-	if v and not runningAutoDrink then
-		runningAutoDrink = true
-		task.spawn(function()
-			local drinkEvent = game:GetService("ReplicatedStorage").RemoteEvents.DrinkEvent
-			while getgenv().autodrink do
-				for _, drinkName in ipairs(drinkList) do
-					drinkEvent:FireServer(drinkName)
+				getgenv().fastdrink = v
+				while getgenv().fastdrink do wait()
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Starter Drink")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Lime Soda")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Berry Burst")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Pineapple Pop")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Bubbly Grapejuice")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Frosty Fizz")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Bubblegum Pop")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Swamp Soda")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Lava Lemonade")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Atomic Drink")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Omega Burp Juice")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Thunder Fizz")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Garlic Juice")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Kraken Kola")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Golden Gulp")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Phantom Fizz")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Dragon Breath")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Glitch Cola")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Nebula Nectar")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Supernova Soda")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Black Hole Pop")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Angel Fizz")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Infinity Fizz")
 				end
-				task.wait(2.34)
-			end
-			runningAutoDrink = false
-		end)
-	end
+			end)
+
+			autofarm:Toggle("Auto Drink", function(v)
+				getgenv().autodrink = v
+				while getgenv().autodrink do wait(2.34)
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Starter Drink")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Lime Soda")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Berry Burst")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Pineapple Pop")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Bubbly Grapejuice")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Frosty Fizz")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Bubblegum Pop")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Swamp Soda")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Lava Lemonade")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Atomic Drink")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Omega Burp Juice")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Thunder Fizz")
+					game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Garlic Juice")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Kraken Kola")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Golden Gulp")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Phantom Fizz")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Dragon Breath")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Glitch Cola")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Nebula Nectar")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Supernova Soda")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Black Hole Pop")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Angel Fizz")
+			        game.ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer("Infinity Fizz")
+				end
+			end)
+
+AutoFarm:Toggle("Fast Drink", function(v)
+	loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/v2.lua"))()
 end)
 
 LocalPlayer:Button("Fps-Unlocker", function(v)
@@ -966,3 +963,24 @@ Credits:Button("Update: Added WhiteList System")
 Scripts:Button("SimonHub", function()
            loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/SimonHub"))()
 end)
+Scripts:Button("SimonHax", function()
+           loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/main/SimonHax"))()
+end)
+Scripts:Button("Orion V1", function()
+           loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Orion%20Lib.lua"))()
+end)
+Scripts:Button("V7", function()
+           loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/V7"))()
+end)
+Scripts:Button("Emotes-Hub", function()
+           loadstring(game:HttpGet("https://pastebin.com/raw/eCpipCTH"))()
+end)
+Scripts:Button("Shift-Lock", function()
+	   loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Permanent-Shiftlock-7513"))()
+end)		
+Scripts:Button("Slow-Drink", function()
+	   loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Slow.lua"))()
+end)		
+Scripts:Button("ZeroHub", function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/Zero.lua"))()
+end)		
