@@ -701,7 +701,8 @@ pcall(function()
 end)
 
 AutoFarm:Toggle("Auto Prestige", function(state)
-	getgenv().prestige = state
+     if state then
+		getgenv().prestige = state
 	while getgenv().prestige do
 		ReplicatedStorage.RemoteEvents.PrestigeEvent:FireServer()
 		task.wait(0.8)
@@ -737,8 +738,9 @@ AutoFarm:Toggle("Auto Drink", function(state)
 	end
 end)
 
-AutoFarm:Button("Fast Drink", function()
-	        loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/v2.lua"))()
+AutoFarm:Button("Fast Drink", function(state)
+	 if state then 
+			loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/v2.lua"))()
 	end
 end)
 
