@@ -664,18 +664,13 @@ Themes:Button("Transparent Style", function() Library:SetStyle("Transparent") en
 Themes:Button("Glossy Glass Style", function() Library:SetStyle("Glossy") end)
 
 local drinkTier = {
-{req = 0, name = "Starter Drink"}, {req = 25, name = "Lime Soda"},
-{req = 100, name = "Berry Burst"}, {req = 300, name = "Pineapple Pop"},
-{req = 750, name = "Bubbly Grapejuice"}, {req = 1400, name = "Kraken Kola"},
-{req = 1800, name = "Frosty Fizz"}, {req = 4500, name = "Bubblegum Pop"},
-{req = 5500, name = "Golden Gulp"}, {req = 12000, name = "Swamp Soda"},
-{req = 19000, name = "Phantom Fizz"}, {req = 32500, name = "Lava Lemonade"},
-{req = 55000, name = "Dragon Breath"}, {req = 90000, name = "Atomic Drink"},
-{req = 250000, name = "Omega Burp Juice"}, {req = 750000, name = "Glitch Cola"},
-{req = 800000, name = "Thunder Fizz"}, {req = 1800000, name = "Black Hole Pop"},
-{req = 2000000, name = "Garlic Juice"}, {req = 3000000, name = "Nebula Nectar"},
-{req = 7000000, name = "Infinity Fizz"}, {req = 8000000, name = "Supernova Soda"},
-{req = 36000000, name = "Angel Fizz"},
+	{req = 2000000, name = "Garlic Juice"}, {req = 800000, name = "Thunder Fizz"},
+	{req = 250000, name = "Omega Burp Juice"}, {req = 90000, name = "Atomic Drink"},
+	{req = 32500, name = "Lava Lemonade"}, {req = 12000, name = "Swamp Soda"},
+	{req = 4500, name = "Bubblegum Pop"}, {req = 1800, name = "Frosty Fizz"},
+	{req = 750, name = "Bubbly Grapejuice"}, {req = 300, name = "Pineapple Pop"},
+	{req = 100, name = "Berry Burst"}, {req = 25, name = "Lime Soda"},
+	{req = 0, name = "Starter Drink"}
 }
 
 local function RunAutoEquipEngine()
@@ -700,8 +695,8 @@ pcall(function()
 	loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/78b69f79b7fa24fd0d20faa46c5cf85f/raw/2bc6ab144c95e2463d72060f2936befae2c5ccf1/Modern%2520Equip.lua"))()
 end)
 
-AutoFarm:Button("Auto Prestige", function()
-		getgenv().prestige = state
+AutoFarm:Toggle("Auto Prestige", function(state)
+	getgenv().prestige = state
 	while getgenv().prestige do
 		ReplicatedStorage.RemoteEvents.PrestigeEvent:FireServer()
 		task.wait(0.8)
@@ -733,13 +728,13 @@ AutoFarm:Toggle("Auto Drink", function(state)
 		for _, drink in ipairs(drinkTier) do
 			ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(drink.name)
 		end
-		task.wait(2.4)
+		task.wait(2.34)
 	end
 end)
 
-AutoFarm:Button("Fast Drink", function(state)
-	 if state then 
-			loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/v2.lua"))()
+AutoFarm:Toggle("Fast Drink", function(state)
+	if state then
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/v2.lua"))()
 	end
 end)
 
