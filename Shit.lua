@@ -664,14 +664,18 @@ Themes:Button("Transparent Style", function() Library:SetStyle("Transparent") en
 Themes:Button("Glossy Glass Style", function() Library:SetStyle("Glossy") end)
 
 local drinkTier = {
-	{req = 3000000, name = "Nebula Nectar"}, {req = 8000000, name = "Supernova Soda"}, {req = 18000000, name = "Black Hole Pop"}, {req = 36000000, name = "Angel Fizz"}, {req = 70000000, name = "Infinity Fizz"}, 
-	{req = 1400000, name = "Garlic Juice"},  {req = 750000, name = "Glitch Cola"}, {req = 380000, name = "Thunder Fizz"}, 
-	{req = 180000, name = "Omega Burp Juice"},  {req = 55000, name = "Dragon Breath"}, {req = 90000, name = "Atomic Drink"},
-	{req = 32500, name = "Lava Lemonade"}, {req = 10500, name = "Swamp Soda"}, {req = 19000, name = "Phantom Fizz"},
-	{req = 2800, name = "Bubblegum Pop"}, {req = 5800, name = "Golden Gulp"}, {req = 1800, name = "Frosty Fizz"}, {req = 1400, name = "Kraken Kola"},
-	{req = 350, name = "Bubbly Grapejuice"}, {req = 150, name = "Pineapple Pop"},
-	{req = 50, name = "Berry Burst"}, {req = 10, name = "Lime Soda"},
-	{req = 0, name = "Starter Drink"}
+{req = 0, name = "Starter Drink"}, {req = 25, name = "Lime Soda"},
+{req = 100, name = "Berry Burst"}, {req = 300, name = "Pineapple Pop"},
+{req = 750, name = "Bubbly Grapejuice"}, {req = 1400, name = "Kraken Kola"},
+{req = 1800, name = "Frosty Fizz"}, {req = 4500, name = "Bubblegum Pop"},
+{req = 5500, name = "Golden Gulp"}, {req = 12000, name = "Swamp Soda"},
+{req = 19000, name = "Phantom Fizz"}, {req = 32500, name = "Lava Lemonade"},
+{req = 55000, name = "Dragon Breath"}, {req = 90000, name = "Atomic Drink"},
+{req = 250000, name = "Omega Burp Juice"}, {req = 750000, name = "Glitch Cola"},
+{req = 800000, name = "Thunder Fizz"}, {req = 1800000, name = "Black Hole Pop"},
+{req = 2000000, name = "Garlic Juice"}, {req = 3000000, name = "Nebula Nectar"},
+{req = 7000000, name = "Infinity Fizz"}, {req = 8000000, name = "Supernova Soda"},
+{req = 36000000, name = "Angel Fizz"},
 }
 
 local function RunAutoEquipEngine()
