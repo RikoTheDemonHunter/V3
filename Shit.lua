@@ -1007,20 +1007,30 @@ Themes:Button("Transparent Style", function() Library:SetStyle("Transparent") en
 Themes:Button("Glossy Glass Style", function() Library:SetStyle("Glossy") end)
 
 local drinkTier = {
-    {req = 36000000, name = "Angel Fizz"}, {req = 70000000, name = "Infinity Fizz"}
-	{req = 8000000, name = "Supernova Soda"}, {req = 18000000, name = "Black Hole Pop"},
-	{req = 750000, name = "Glitch Cola"}, {req = 3000000, name = "Nebula Nectar"},
-	{req = 19000, name = "Phantom Fizz"}, {req = 55000, name = "Dragon Breath"},
-	{req = 1400, name = "Kraken Kola"}, {req = 5500, "Golden Gulp"}, 
-	{req = 1400000, name = "Garlic Juice"}, {req = 380000, name = "Thunder Fizz"},
-	{req = 180000, name = "Omega Burp Juice"}, {req = 90000, name = "Atomic Drink"},
-	{req = 32500, name = "Lava Lemonade"}, {req = 10500, name = "Swamp Soda"},
-	{req = 2800, name = "Bubblegum Pop"}, {req = 700, name = "Frosty Fizz"},
-	{req = 350, name = "Bubbly Grapejuice"}, {req = 150, name = "Pineapple Pop"},
-	{req = 50, name = "Berry Burst"}, {req = 10, name = "Lime Soda"},
-	{req = 0, name = "Starter Drink"}
+	{req = 0, name = "Starter Drink"},
+	{req = 10, name = "Lime Soda"},
+	{req = 50, name = "Berry Burst"},
+	{req = 150, name = "Pineapple Pop"},
+	{req = 350, name = "Bubbly Grapejuice"},
+	{req = 700, name = "Frosty Fizz"},
+	{req = 1400, name = "Kraken Kola"},
+	{req = 2800, name = "Bubblegum Pop"},
+	{req = 5500, name = "Golden Gulp"},
+	{req = 10500, name = "Swamp Soda"},
+	{req = 19000, name = "Phantom Fizz"},
+	{req = 32500, name = "Lava Lemonade"},
+	{req = 55000, name = "Dragon Breath"},
+	{req = 90000, name = "Atomic Drink"},
+	{req = 180000, name = "Omega Burp Juice"},
+	{req = 380000, name = "Thunder Fizz"},
+	{req = 750000, name = "Glitch Cola"},
+	{req = 1400000, name = "Garlic Juice"},
+	{req = 3000000, name = "Nebula Nectar"},
+	{req = 8000000, name = "Supernova Soda"},
+	{req = 18000000, name = "Black Hole Pop"},
+	{req = 36000000, name = "Angel Fizz"},
+	{req = 70000000, name = "Infinity Fizz"},
 }
-
 local function RunAutoEquipEngine()
 	local stats = player:FindFirstChild("leaderstats")
 	local burpPoints = stats and stats:FindFirstChild("Burp points") and stats["Burp points"].Value or 0
@@ -1062,7 +1072,7 @@ end)
 AutoFarm:Toggle("Auto Collect Gem", function(state)
 	getgenv().collectGems = state
 	while getgenv().collectGems do
-		local gemsFolder = workspace:FindFirstChild("Diamonds")
+		local gemsFolder = workspace:FindFirstChild("Diamonds")5
 		local gem = gemsFolder and gemsFolder:FindFirstChild("Diamond")
 		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if gem and hrp then gem.CFrame = hrp.CFrame end
