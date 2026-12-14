@@ -733,13 +733,12 @@ AutoFarm:Toggle("Auto Drink", function(state)
 		for _, drink in ipairs(drinkTier) do
 			ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(drink.name)
 		end
-		task.wait(2.34)
+		task.wait(2.4)
 	end
 end)
 
-AutoFarm:Toggle("Fast Drink", function(state)
-	if state then
-		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/v2.lua"))()
+AutoFarm:Button("Fast Drink", function()
+	        loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/v2.lua"))()
 	end
 end)
 
