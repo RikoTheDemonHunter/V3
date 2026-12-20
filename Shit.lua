@@ -782,6 +782,7 @@ end)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local DrinkSip = require(ReplicatedStorage:WaitForChild("DrinkSip"))
 
 local DRINK_SET = {
@@ -795,22 +796,80 @@ local DRINK_SET = {
 	["Lime Soda"] = true, ["Starter Drink"] = true,
 }
 
+local player = Players.LocalPlayer
+local COOLDOWN = 0.05 -- Lower to 0.03 if stable, raise to 0.1+ if it stutters
+
+local runId = 0
+local equippedDrink = nil
+local connections = {}
+
+local function clearConnections()
+	for _, conn in ipairs(connections) do
+		conn:Disconnect()
+	end
+	table.clear(connections)
+	equippedDrink = nil
+end
+
+local function watchCharacter(char)
+	clearConnections()
+	if not char then return end
+
+	-- Find currently equipped drink once
+	for _, item in ipairs(char:GetChildren()) do
+		if item:IsA("Tool") and DRINK_SET[item.Name] then
+			equippedDrink = item
+			break
+		end
+	end
+
+	-- Update instantly when you equip or unequip a drink
+	table.insert(connections, char.ChildAdded:Connect(function(item)
+		if item:IsA("Tool") and DRINK_SET[item.Name] then
+			equippedDrink = item
+		end
+	end))
+
+	table.insert(connections, char.ChildRemoved:Connect(function(item)
+		if item == equippedDrink then
+			equippedDrink = nil
+		end
+	end))
+end
+
 AutoFarm:Toggle("Auto Drink", function(state)
 	getgenv().autodrink = state
-	if not state then return end
+	runId += 1
+	local currentRun = runId
+
+	if not state then
+		clearConnections()
+		return
+	end
+
+	watchCharacter(player.Character)
+
+	
+	local charAddedConn = player.CharacterAdded:Connect(function(newChar)
+		if currentRun == runId and getgenv().autodrink then
+			watchCharacter(newChar)
+		end
+	end)
+	table.insert(connections, charAddedConn)
 
 	task.spawn(function()
-		local player = Players.LocalPlayer
-		while getgenv().autodrink do
-			local char = player.Character
-			if char then
-				for _, item in ipairs(char:GetChildren()) do
-					if item:IsA("Tool") and DRINK_SET[item.Name] then
-						task.spawn(DrinkSip.request, item)
-					end
+		local request = DrinkSip.request
+
+		while currentRun == runId and getgenv().autodrink do
+			local tool = equippedDrink
+			if tool and tool.Parent then
+				local ok, err = pcall(request, tool)
+				if not ok then
+					warn("[AutoDrink]", err)
+					task.wait(0.25) 
 				end
 			end
-			task.wait()
+			task.wait(COOLDOWN)
 		end
 	end)
 end)
