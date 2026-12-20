@@ -780,14 +780,42 @@ AutoFarm:Toggle("Auto Collect Gem", function(state)
 	end
 end)
 
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local DrinkSip = require(ReplicatedStorage:WaitForChild("DrinkSip"))
+
+local DRINK_SET = {
+	["Infinity Fizz"] = true, ["Angel Fizz"] = true, ["Black Hole Pop"] = true,
+	["Supernova Soda"] = true, ["Nebula Nectar"] = true, ["Garlic Juice"] = true,
+	["Glitch Cola"] = true, ["Thunder Fizz"] = true, ["Omega Burp Juice"] = true,
+	["Atomic Drink"] = true, ["Dragon Breath"] = true, ["Lava Lemonade"] = true,
+	["Phantom Fizz"] = true, ["Swamp Soda"] = true, ["Golden Gulp"] = true,
+	["Bubblegum Pop"] = true, ["Kraken Kola"] = true, ["Frosty Fizz"] = true,
+	["Bubbly Grapejuice"] = true, ["Pineapple Pop"] = true, ["Berry Burst"] = true,
+	["Lime Soda"] = true, ["Starter Drink"] = true,
+}
+
+local sipConn
+local player = Players.LocalPlayer
+
 AutoFarm:Toggle("Auto Drink", function(state)
 	getgenv().autodrink = state
-	while getgenv().autodrink do
-		for _, drink in ipairs(drinkTier) do
-			ReplicatedStorage.RemoteEvents.DrinkEvent:FireServer(drink.name)
-		end
-		task.wait(2.34)
+	if sipConn then
+		sipConn:Disconnect()
+		sipConn = nil
 	end
+	if not state then return end
+
+	sipConn = RunService.Heartbeat:Connect(function()
+		local char = player.Character
+		if not char then return end
+		for _, item in ipairs(char:GetChildren()) do
+			if item:IsA("Tool") and DRINK_SET[item.Name] then
+				DrinkSip.request(item)
+			end
+		end
+	end)
 end)
 
 AutoFarm:Toggle("Fast Drink", function(state)
