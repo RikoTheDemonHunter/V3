@@ -782,6 +782,7 @@ end)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local DrinkSip = require(ReplicatedStorage:WaitForChild("DrinkSip"))
 
 local DRINK_SET = {
@@ -795,22 +796,24 @@ local DRINK_SET = {
 	["Lime Soda"] = true, ["Starter Drink"] = true,
 }
 
+local sipConn
+local player = Players.LocalPlayer
+
 AutoFarm:Toggle("Auto Drink", function(state)
 	getgenv().autodrink = state
+	if sipConn then
+		sipConn:Disconnect()
+		sipConn = nil
+	end
 	if not state then return end
 
-	task.spawn(function()
-		local player = Players.LocalPlayer
-		while getgenv().autodrink do
-			local char = player.Character
-			if char then
-				for _, item in ipairs(char:GetChildren()) do
-					if item:IsA("Tool") and DRINK_SET[item.Name] then
-						task.spawn(DrinkSip.request, item)
-					end
-				end
+	sipConn = RunService.Heartbeat:Connect(function()
+		local char = player.Character
+		if not char then return end
+		for _, item in ipairs(char:GetChildren()) do
+			if item:IsA("Tool") and DRINK_SET[item.Name] then
+				DrinkSip.request(item)
 			end
-			task.wait()
 		end
 	end)
 end)
