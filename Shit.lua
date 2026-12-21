@@ -810,7 +810,7 @@ local function getBestDrink()
 end
 
 local lastEquip = 0
-local EQUIP_INTERVAL = 0.25 -- faster equip recovery after respawn without spamming
+local EQUIP_INTERVAL = 0.25 
 
 local function tryAutoEquip(now)
 	if (now - lastEquip) < EQUIP_INTERVAL then
@@ -848,7 +848,7 @@ local busy = false
 local heartbeatConn = nil
 local charAddedConn = nil
 
--- Tune this: 0.015–0.025 for aggressive speed; 0.04+ if ping/FPS spikes
+
 local MIN_SIP_INTERVAL = 0.016
 local ERROR_BACKOFF = 0.25
 
