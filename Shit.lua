@@ -865,7 +865,7 @@ local function stopEngine()
 	busy = false
 end
 
-AutoFarm:Toggle("Auto Drink", function(state)
+AutoFarm:Toggle("Fast Drink", function(state)
 	getgenv().autodrink = state
 	runId += 1
 	local currentRun = runId
@@ -917,16 +917,10 @@ AutoFarm:Toggle("Auto Drink", function(state)
 		busy = false
 
 		if not ok then
-			warn("[AutoDrink]", err)
+			warn("[FastDrink]", err)
 			errorUntil = os.clock() + ERROR_BACKOFF
 		end
 	end)
-end)
-
-AutoFarm:Toggle("Fast Drink", function(state)
-	if state then
-		loadstring(game:HttpGet("https://raw.githubusercontent.com/RikoTheDemonHunter/V3/refs/heads/main/v2.lua"))()
-	end
 end)
 
 AutoFarm:Toggle("Auto Equip Pickaxe", function(state)
