@@ -663,95 +663,6 @@ Themes:Button("Default Opaque Style", function() Library:SetStyle("Default") end
 Themes:Button("Transparent Style", function() Library:SetStyle("Transparent") end)
 Themes:Button("Glossy Glass Style", function() Library:SetStyle("Glossy") end)
 
-local Players = game:GetService("Players")
-local player = Players.LocalPlayer
-
-
-local DRINK_PROGRESSION = {
-	"Starter Drink",
-	"Lime Soda",
-	"Berry Burst",
-	"Pineapple Pop",
-	"Bubbly Grapejuice",
-	"Frosty Fizz",
-	"Kraken Kola",
-	"Bubblegum Pop",
-	"Golden Gulp",
-	"Swamp Soda",
-	"Phantom Fizz",
-	"Lava Lemonade",
-	"Dragon Breath",
-	"Atomic Drink",
-	"Omega Burp Juice",
-	"Thunder Fizz",
-	"Glitch Cola",
-	"Garlic Juice",
-	"Nebula Nectar",
-	"Infinity Fizz",
-	"Supernova Soda",
-	"Black Hole Pop",
-	"Angel Fizz",
-}
-
-local drinkRank = {}
-for rank, name in ipairs(DRINK_PROGRESSION) do
-	drinkRank[name] = rank
-end
-
-local DRINK_KEYWORDS = {
-	"drink", "soda", "fizz", "juice", "pop", "cola", "nectar", "breath", "gulp"
-}
-
-local function isDrinkTool(tool)
-	if not tool or not tool:IsA("Tool") then
-		return false
-	end
-
-	if drinkRank[tool.Name] then
-		return true
-	end
-
-	local lowerName = string.lower(tool.Name)
-	for _, word in ipairs(DRINK_KEYWORDS) do
-		if string.find(lowerName, word, 1, true) then
-			return true
-		end
-	end
-
-	return false
-end
-
-local function RunAutoEquipEngine()
-	local bp = player:FindFirstChild("Backpack")
-	local char = player.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-
-	if not bp or not hum or hum.Health <= 0 then return end
-
-	local bestTool = nil
-	local bestRank = -1
-
-	for _, container in ipairs({ char, bp }) do
-		for _, item in ipairs(container:GetChildren()) do
-			if isDrinkTool(item) then
-				-- Known drink gets its rank; brand-new update drink gets math.huge so it wins automatically
-				local rank = drinkRank[item.Name] or math.huge
-				if rank >= bestRank then
-					bestRank = rank
-					bestTool = item
-				end
-			end
-		end
-	end
-
-	if bestTool and bestTool.Parent == bp then
-		hum:EquipTool(bestTool)
-	end
-end
-
-pcall(function()
-	loadstring(game:HttpGet("https://gist.githubusercontent.com/RikoTheDemonHunter/78b69f79b7fa24fd0d20faa46c5cf85f/raw/2bc6ab144c95e2463d72060f2936befae2c5ccf1/Modern%2520Equip.lua"))()
-end)
 
 AutoFarm:Toggle("Auto Prestige", function(state)
 	getgenv().prestige = state
@@ -782,59 +693,176 @@ end)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local DrinkSip = require(ReplicatedStorage:WaitForChild("DrinkSip"))
-
-local DRINK_SET = {
-	["Infinity Fizz"] = true, ["Angel Fizz"] = true, ["Black Hole Pop"] = true,
-	["Supernova Soda"] = true, ["Nebula Nectar"] = true, ["Garlic Juice"] = true,
-	["Glitch Cola"] = true, ["Thunder Fizz"] = true, ["Omega Burp Juice"] = true,
-	["Atomic Drink"] = true, ["Dragon Breath"] = true, ["Lava Lemonade"] = true,
-	["Phantom Fizz"] = true, ["Swamp Soda"] = true, ["Golden Gulp"] = true,
-	["Bubblegum Pop"] = true, ["Kraken Kola"] = true, ["Frosty Fizz"] = true,
-	["Bubbly Grapejuice"] = true, ["Pineapple Pop"] = true, ["Berry Burst"] = true,
-	["Lime Soda"] = true, ["Starter Drink"] = true,
-}
+local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
-local COOLDOWN = 0.05 -- Lower to 0.03 if stable, raise to 0.1+ if it stutters
+local DrinkSip = require(ReplicatedStorage:WaitForChild("DrinkSip"))
+local request = DrinkSip.request
 
-local runId = 0
-local equippedDrink = nil
-local connections = {}
+local DRINK_PROGRESSION = {
+	"Starter Drink", "Lime Soda", "Berry Burst", "Pineapple Pop", "Bubbly Grapejuice",
+	"Frosty Fizz", "Kraken Kola", "Bubblegum Pop", "Golden Gulp", "Swamp Soda",
+	"Phantom Fizz", "Lava Lemonade", "Dragon Breath", "Atomic Drink", "Omega Burp Juice",
+	"Thunder Fizz", "Glitch Cola", "Garlic Juice", "Nebula Nectar", "Infinity Fizz",
+	"Supernova Soda", "Black Hole Pop", "Angel Fizz",
+}
 
-local function clearConnections()
-	for _, conn in ipairs(connections) do
-		conn:Disconnect()
-	end
-	table.clear(connections)
-	equippedDrink = nil
+local drinkRank = {}
+for rank, name in ipairs(DRINK_PROGRESSION) do
+	drinkRank[name] = rank
 end
 
-local function watchCharacter(char)
-	clearConnections()
-	if not char then return end
+local UNKNOWN_RANK = #DRINK_PROGRESSION + 1
 
-	-- Find currently equipped drink once
-	for _, item in ipairs(char:GetChildren()) do
-		if item:IsA("Tool") and DRINK_SET[item.Name] then
-			equippedDrink = item
-			break
+local DRINK_KEYWORDS = {
+	"drink", "soda", "fizz", "juice", "pop", "cola", "nectar", "breath", "gulp",
+	"brew", "elixir", "potion", "shake", "smoothie", "slush", "tea", "coffee",
+	"milk", "water", "punch", "tonic", "energy", "blast", "frost", "sip",
+}
+
+local isDrinkCache = {}
+local function clearDrinkCache()
+	table.clear(isDrinkCache)
+end
+
+local function isDrinkTool(tool)
+	if not tool or not tool:IsA("Tool") then
+		return false
+	end
+
+	local name = tool.Name
+	if drinkRank[name] then
+		return true
+	end
+
+	local cached = isDrinkCache[name]
+	if cached ~= nil then
+		return cached
+	end
+
+	local lowerName = string.lower(name)
+	for _, word in ipairs(DRINK_KEYWORDS) do
+		if string.find(lowerName, word, 1, true) then
+			isDrinkCache[name] = true
+			return true
 		end
 	end
 
-	-- Update instantly when you equip or unequip a drink
-	table.insert(connections, char.ChildAdded:Connect(function(item)
-		if item:IsA("Tool") and DRINK_SET[item.Name] then
-			equippedDrink = item
+	for _, child in ipairs(tool:GetChildren()) do
+		local cName = string.lower(child.Name)
+		if string.find(cName, "drink", 1, true) or string.find(cName, "sip", 1, true) then
+			isDrinkCache[name] = true
+			return true
 		end
-	end))
+	end
 
-	table.insert(connections, char.ChildRemoved:Connect(function(item)
-		if item == equippedDrink then
-			equippedDrink = nil
+	isDrinkCache[name] = false
+	return false
+end
+
+
+local containers = table.create(2)
+local cachedChar = nil
+local cachedBp = nil
+local cachedHum = nil
+local equippedDrink = nil
+
+local function refreshRefs()
+	local char = player.Character
+	cachedChar = char
+	cachedBp = player:FindFirstChildOfClass("Backpack")
+	cachedHum = char and char:FindFirstChildOfClass("Humanoid") or nil
+
+	if char and equippedDrink and equippedDrink.Parent ~= char then
+		equippedDrink = nil
+	end
+end
+
+local function getBestDrink()
+	local bestTool = nil
+	local bestRank = -1
+
+	local count = 0
+	if cachedChar then
+		count += 1
+		containers[count] = cachedChar
+	end
+	if cachedBp then
+		count += 1
+		containers[count] = cachedBp
+	end
+
+	for i = 1, count do
+		local children = containers[i]:GetChildren()
+		for j = 1, #children do
+			local item = children[j]
+			if isDrinkTool(item) then
+				local rank = drinkRank[item.Name] or UNKNOWN_RANK
+				if rank > bestRank then
+					bestRank = rank
+					bestTool = item
+				end
+			end
 		end
-	end))
+	end
+
+	return bestTool
+end
+
+local lastEquip = 0
+local EQUIP_INTERVAL = 0.25 -- faster equip recovery after respawn without spamming
+
+local function tryAutoEquip(now)
+	if (now - lastEquip) < EQUIP_INTERVAL then
+		return equippedDrink
+	end
+
+	if not cachedChar or not cachedHum or cachedHum.Health <= 0 then
+		return nil
+	end
+
+	local bestTool = getBestDrink()
+	if not bestTool then
+		equippedDrink = nil
+		return nil
+	end
+
+	if bestTool.Parent == cachedBp then
+		lastEquip = now
+		pcall(cachedHum.EquipTool, cachedHum, bestTool)
+	end
+
+	if bestTool.Parent == cachedChar then
+		equippedDrink = bestTool
+		return bestTool
+	end
+
+	return nil
+end
+
+local runId = 0
+local lastSip = 0
+local errorUntil = 0
+local busy = false
+
+local heartbeatConn = nil
+local charAddedConn = nil
+
+-- Tune this: 0.015–0.025 for aggressive speed; 0.04+ if ping/FPS spikes
+local MIN_SIP_INTERVAL = 0.016
+local ERROR_BACKOFF = 0.25
+
+local function stopEngine()
+	if heartbeatConn then
+		heartbeatConn:Disconnect()
+		heartbeatConn = nil
+	end
+	if charAddedConn then
+		charAddedConn:Disconnect()
+		charAddedConn = nil
+	end
+	equippedDrink = nil
+	busy = false
 end
 
 AutoFarm:Toggle("Auto Drink", function(state)
@@ -842,34 +870,55 @@ AutoFarm:Toggle("Auto Drink", function(state)
 	runId += 1
 	local currentRun = runId
 
+	stopEngine()
 	if not state then
-		clearConnections()
 		return
 	end
 
-	watchCharacter(player.Character)
+	refreshRefs()
+	lastEquip = 0
 
-	
-	local charAddedConn = player.CharacterAdded:Connect(function(newChar)
-		if currentRun == runId and getgenv().autodrink then
-			watchCharacter(newChar)
+	charAddedConn = player.CharacterAdded:Connect(function(newChar)
+		if currentRun ~= runId or not getgenv().autodrink then
+			return
 		end
+		cachedChar = newChar
+		cachedHum = newChar:WaitForChild("Humanoid", 5)
+		cachedBp = player:WaitForChild("Backpack", 5)
+		equippedDrink = nil
+		lastEquip = 0
 	end)
-	table.insert(connections, charAddedConn)
 
-	task.spawn(function()
-		local request = DrinkSip.request
+	heartbeatConn = RunService.Heartbeat:Connect(function()
+		if currentRun ~= runId or not getgenv().autodrink or busy then
+			return
+		end
 
-		while currentRun == runId and getgenv().autodrink do
-			local tool = equippedDrink
-			if tool and tool.Parent then
-				local ok, err = pcall(request, tool)
-				if not ok then
-					warn("[AutoDrink]", err)
-					task.wait(0.25) 
-				end
+		local now = os.clock()
+		if now < errorUntil or (now - lastSip) < MIN_SIP_INTERVAL then
+			return
+		end
+
+		if not cachedChar or not cachedChar.Parent or not cachedHum then
+			refreshRefs()
+		end
+
+		local tool = equippedDrink
+		if not tool or tool.Parent ~= cachedChar then
+			tool = tryAutoEquip(now)
+			if not tool then
+				return
 			end
-			task.wait(COOLDOWN)
+		end
+
+		busy = true
+		lastSip = now
+		local ok, err = pcall(request, tool)
+		busy = false
+
+		if not ok then
+			warn("[AutoDrink]", err)
+			errorUntil = os.clock() + ERROR_BACKOFF
 		end
 	end)
 end)
