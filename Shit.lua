@@ -803,8 +803,8 @@ local errorUntil = 0
 local consecutiveErrors = 0
 local busy = false
 
-local BURST_PER_TICK = 1 -- bump to 2 only if safe with your game's remote rate limit
-local EQUIP_INTERVAL = 0.04
+local BURST_PER_TICK = 2 -- bump to 2 only if safe with your game's remote rate limit
+local EQUIP_INTERVAL = 0.08
 local BASE_BACKOFF = 0.06
 local MAX_BACKOFF = 1.0
 
