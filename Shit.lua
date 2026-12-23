@@ -696,32 +696,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
-
-local Callbacks = {
-	onToggle = nil, -- function(state: boolean)
-	onSip = nil,    -- function(tool: Tool)
-	onError = nil,  -- function(err: any, consecutiveErrors: number)
-}
-
-local function fireCallback(fn, ...)
-	if type(fn) == "function" then
-		pcall(fn, ...)
-	end
-end
-
-local DrinkSipModule = ReplicatedStorage:FindFirstChild("DrinkSip") or ReplicatedStorage:WaitForChild("DrinkSip", 10)
-local request = nil
-
-if DrinkSipModule then
-	local ok, mod = pcall(require, DrinkSipModule)
-	if ok and type(mod) == "table" and type(mod.request) == "function" then
-		request = mod.request
-	else
-		warn("[FastDrink] DrinkSip.request unavailable:", mod)
-	end
-else
-	warn("[FastDrink] DrinkSip module not found in ReplicatedStorage")
-end
+local DrinkSip = require(ReplicatedStorage:WaitForChild("DrinkSip"))
+local request = DrinkSip.request
 
 local DRINK_PROGRESSION = {
 	"Starter Drink", "Lime Soda", "Berry Burst", "Pineapple Pop", "Bubbly Grapejuice",
@@ -750,7 +726,7 @@ local function clearDrinkCache()
 end
 
 local function isDrinkTool(tool)
-	if typeof(tool) ~= "Instance" or not tool:IsA("Tool") then
+	if not tool or not tool:IsA("Tool") then
 		return false
 	end
 
@@ -765,21 +741,18 @@ local function isDrinkTool(tool)
 	end
 
 	local lowerName = string.lower(name)
-	for i = 1, #DRINK_KEYWORDS do
-		if string.find(lowerName, DRINK_KEYWORDS[i], 1, true) then
+	for _, word in ipairs(DRINK_KEYWORDS) do
+		if string.find(lowerName, word, 1, true) then
 			isDrinkCache[name] = true
 			return true
 		end
 	end
 
-	local ok, children = pcall(tool.GetChildren, tool)
-	if ok and children then
-		for i = 1, #children do
-			local cName = string.lower(children[i].Name)
-			if string.find(cName, "drink", 1, true) or string.find(cName, "sip", 1, true) then
-				isDrinkCache[name] = true
-				return true
-			end
+	for _, child in ipairs(tool:GetChildren()) do
+		local cName = string.lower(child.Name)
+		if string.find(cName, "drink", 1, true) or string.find(cName, "sip", 1, true) then
+			isDrinkCache[name] = true
+			return true
 		end
 	end
 
@@ -787,338 +760,168 @@ local function isDrinkTool(tool)
 	return false
 end
 
-local function getDrinkRank(tool)
-	return drinkRank[tool.Name] or UNKNOWN_RANK
-end
 
+local containers = table.create(2)
 local cachedChar = nil
 local cachedBp = nil
 local cachedHum = nil
 local equippedDrink = nil
 
-local runId = 0
-local charToken = 0
-local lastEquip = 0
-local errorUntil = 0
-local consecutiveErrors = 0
-local busy = false
+local function refreshRefs()
+	local char = player.Character
+	cachedChar = char
+	cachedBp = player:FindFirstChildOfClass("Backpack")
+	cachedHum = char and char:FindFirstChildOfClass("Humanoid") or nil
 
-local BURST_PER_TICK = 2 -- bump to 2 only if safe with your game's remote rate limit
-local EQUIP_INTERVAL = 0.08
-local BASE_BACKOFF = 0.06
-local MAX_BACKOFF = 1.0
-
-local heartbeatConn = nil
-local charAddedConn = nil
-local charRemovingConn = nil
-local playerChildAddedConn = nil
-local charChildAddedConn = nil
-local charChildRemovedConn = nil
-local bpChildAddedConn = nil
-
-local function disconnectBackpackListener()
-	if bpChildAddedConn then
-		bpChildAddedConn:Disconnect()
-		bpChildAddedConn = nil
+	if char and equippedDrink and equippedDrink.Parent ~= char then
+		equippedDrink = nil
 	end
 end
 
-local function disconnectCharListeners()
-	if charChildAddedConn then charChildAddedConn:Disconnect(); charChildAddedConn = nil end
-	if charChildRemovedConn then charChildRemovedConn:Disconnect(); charChildRemovedConn = nil end
-end
+local function getBestDrink()
+	local bestTool = nil
+	local bestRank = -1
 
-local function disconnectAll()
-	disconnectBackpackListener()
-	disconnectCharListeners()
-	if playerChildAddedConn then playerChildAddedConn:Disconnect(); playerChildAddedConn = nil end
-	if heartbeatConn then heartbeatConn:Disconnect(); heartbeatConn = nil end
-	if charAddedConn then charAddedConn:Disconnect(); charAddedConn = nil end
-	if charRemovingConn then charRemovingConn:Disconnect(); charRemovingConn = nil end
-end
+	local count = 0
+	if cachedChar then
+		count += 1
+		containers[count] = cachedChar
+	end
+	if cachedBp then
+		count += 1
+		containers[count] = cachedBp
+	end
 
-local function scanContainerForBestDrink(container, bestTool, bestRank)
-	if not container or not container.Parent then
-		return bestTool, bestRank
-	end
-	local ok, children = pcall(container.GetChildren, container)
-	if not ok or not children then
-		return bestTool, bestRank
-	end
-	for i = 1, #children do
-		local item = children[i]
-		if isDrinkTool(item) then
-			local rank = getDrinkRank(item)
-			if rank > bestRank then
-				bestRank = rank
-				bestTool = item
+	for i = 1, count do
+		local children = containers[i]:GetChildren()
+		for j = 1, #children do
+			local item = children[j]
+			if isDrinkTool(item) then
+				local rank = drinkRank[item.Name] or UNKNOWN_RANK
+				if rank > bestRank then
+					bestRank = rank
+					bestTool = item
+				end
 			end
 		end
 	end
-	return bestTool, bestRank
-end
 
-local function getBestDrink(char, bp)
-	local bestTool, bestRank = nil, -1
-	bestTool, bestRank = scanContainerForBestDrink(char, bestTool, bestRank)
-	bestTool, bestRank = scanContainerForBestDrink(bp, bestTool, bestRank)
 	return bestTool
 end
 
-local function equipBestDrink(force)
-	local char = cachedChar or player.Character
-	if not char or not char.Parent then
-		equippedDrink = nil
+local lastEquip = 0
+local EQUIP_INTERVAL = 0.25 
+
+local function tryAutoEquip(now)
+	if (now - lastEquip) < EQUIP_INTERVAL then
+		return equippedDrink
+	end
+
+	if not cachedChar or not cachedHum or cachedHum.Health <= 0 then
 		return nil
 	end
 
-	local bp = cachedBp
-	if not bp or not bp.Parent then
-		bp = player:FindFirstChildOfClass("Backpack")
-		cachedBp = bp
-	end
-
-	local hum = cachedHum
-	if not hum or hum.Parent ~= char then
-		hum = char:FindFirstChildOfClass("Humanoid")
-		cachedHum = hum
-	end
-
-	if not hum or hum.Health <= 0 then
-		equippedDrink = nil
-		return nil
-	end
-
-	local now = os.clock()
-	if not force and (now - lastEquip) < EQUIP_INTERVAL then
-		return (equippedDrink and equippedDrink.Parent == char) and equippedDrink or nil
-	end
-
-	local bestTool = getBestDrink(char, bp)
+	local bestTool = getBestDrink()
 	if not bestTool then
 		equippedDrink = nil
 		return nil
 	end
 
-	if bestTool.Parent == char then
-		equippedDrink = bestTool
-		return bestTool
+	if bestTool.Parent == cachedBp then
+		lastEquip = now
+		pcall(cachedHum.EquipTool, cachedHum, bestTool)
 	end
 
-	if bestTool.Parent == bp then
-		lastEquip = now
-		pcall(hum.EquipTool, hum, bestTool)
-		if bestTool.Parent == char then
-			equippedDrink = bestTool
-			return bestTool
-		end
+	if bestTool.Parent == cachedChar then
+		equippedDrink = bestTool
+		return bestTool
 	end
 
 	return nil
 end
 
-local function bindBackpackListener(bp, currentRun, myToken)
-	disconnectBackpackListener()
-	if not bp or not bp.Parent then return end
+local runId = 0
+local lastSip = 0
+local errorUntil = 0
+local busy = false
 
-	bpChildAddedConn = bp.ChildAdded:Connect(function(item)
-		if currentRun ~= runId or myToken ~= charToken or not getgenv().autodrink then return end
-		if isDrinkTool(item) then
-			if not equippedDrink or equippedDrink.Parent ~= cachedChar or getDrinkRank(item) > getDrinkRank(equippedDrink) then
-				equipBestDrink(true)
-			end
-		end
-	end)
-end
+local heartbeatConn = nil
+local charAddedConn = nil
 
-local function bindCharacterListeners(char, currentRun, myToken)
-	disconnectCharListeners()
-	if not char or not char.Parent then return end
 
-	charChildAddedConn = char.ChildAdded:Connect(function(item)
-		if currentRun ~= runId or myToken ~= charToken or not getgenv().autodrink then return end
-		if isDrinkTool(item) then
-			if not equippedDrink or equippedDrink.Parent ~= char or getDrinkRank(item) >= getDrinkRank(equippedDrink) then
-				equippedDrink = item
-			end
-		end
-	end)
+local MIN_SIP_INTERVAL = 0.016
+local ERROR_BACKOFF = 0.25
 
-	charChildRemovedConn = char.ChildRemoved:Connect(function(item)
-		if currentRun ~= runId or myToken ~= charToken then return end
-		if item == equippedDrink then
-			equippedDrink = nil
-			if getgenv().autodrink then
-				equipBestDrink(true)
-			end
-		end
-	end)
-end
-
-local function stopEngine(notify)
-	disconnectAll()
-	equippedDrink = nil
-	cachedChar = nil
-	cachedBp = nil
-	cachedHum = nil
-	consecutiveErrors = 0
-	errorUntil = 0
-	busy = false
-	if notify then
-		fireCallback(Callbacks.onToggle, false)
+local function stopEngine()
+	if heartbeatConn then
+		heartbeatConn:Disconnect()
+		heartbeatConn = nil
 	end
+	if charAddedConn then
+		charAddedConn:Disconnect()
+		charAddedConn = nil
+	end
+	equippedDrink = nil
+	busy = false
 end
 
-if type(getgenv) == "function" and type(getgenv().FastDrinkCleanup) == "function" then
-	pcall(getgenv().FastDrinkCleanup)
-end
-
-local function setAutoDrink(state)
-	local enabled = state == true
-	getgenv().autodrink = enabled
+AutoFarm:Toggle("Fast Drink", function(state)
+	getgenv().autodrink = state
 	runId += 1
 	local currentRun = runId
 
-	disconnectAll()
-	equippedDrink = nil
-	consecutiveErrors = 0
-	errorUntil = 0
-	busy = false
-
-	fireCallback(Callbacks.onToggle, enabled)
-
-	if not enabled then
+	stopEngine()
+	if not state then
 		return
 	end
 
-	if not request then
-		warn("[FastDrink] Cannot start: DrinkSip.request is missing")
-		getgenv().autodrink = false
-		fireCallback(Callbacks.onToggle, false)
-		return
-	end
-
-	local function attachCharacter(char)
-		charToken += 1
-		local myToken = charToken
-		equippedDrink = nil
-		lastEquip = 0
-
-		cachedChar = char
-		cachedHum = char and char:FindFirstChildOfClass("Humanoid") or nil
-		cachedBp = player:FindFirstChildOfClass("Backpack")
-
-		bindCharacterListeners(cachedChar, currentRun, myToken)
-		bindBackpackListener(cachedBp, currentRun, myToken)
-		equipBestDrink(true)
-
-		if char then
-			task.spawn(function()
-				local hum = cachedHum or char:WaitForChild("Humanoid", 5)
-				local bp = cachedBp or player:WaitForChild("Backpack", 5)
-				if currentRun == runId and myToken == charToken and getgenv().autodrink then
-					cachedChar = char
-					cachedHum = hum
-					cachedBp = bp
-					bindCharacterListeners(char, currentRun, myToken)
-					bindBackpackListener(bp, currentRun, myToken)
-					equipBestDrink(true)
-				end
-			end)
-		end
-	end
-
-	playerChildAddedConn = player.ChildAdded:Connect(function(child)
-		if currentRun ~= runId or not getgenv().autodrink then return end
-		if child:IsA("Backpack") then
-			cachedBp = child
-			bindBackpackListener(child, currentRun, charToken)
-			equipBestDrink(true)
-		end
-	end)
-
-	if player.Character then
-		attachCharacter(player.Character)
-	end
-
-	charRemovingConn = player.CharacterRemoving:Connect(function()
-		if currentRun ~= runId then return end
-		charToken += 1
-		disconnectCharListeners()
-		disconnectBackpackListener()
-		equippedDrink = nil
-		cachedChar = nil
-		cachedHum = nil
-	end)
+	refreshRefs()
+	lastEquip = 0
 
 	charAddedConn = player.CharacterAdded:Connect(function(newChar)
-		if currentRun ~= runId or not getgenv().autodrink then return end
-		attachCharacter(newChar)
+		if currentRun ~= runId or not getgenv().autodrink then
+			return
+		end
+		cachedChar = newChar
+		cachedHum = newChar:WaitForChild("Humanoid", 5)
+		cachedBp = player:WaitForChild("Backpack", 5)
+		equippedDrink = nil
+		lastEquip = 0
 	end)
-
-	local hasOnSip = type(Callbacks.onSip) == "function"
-	local hasOnError = type(Callbacks.onError) == "function"
 
 	heartbeatConn = RunService.Heartbeat:Connect(function()
 		if currentRun ~= runId or not getgenv().autodrink or busy then
 			return
 		end
 
-		if errorUntil ~= 0 and os.clock() < errorUntil then
+		local now = os.clock()
+		if now < errorUntil or (now - lastSip) < MIN_SIP_INTERVAL then
 			return
 		end
 
-		local char = cachedChar
+		if not cachedChar or not cachedChar.Parent or not cachedHum then
+			refreshRefs()
+		end
+
 		local tool = equippedDrink
-		if not tool or not char or tool.Parent ~= char then
-			tool = equipBestDrink(false)
+		if not tool or tool.Parent ~= cachedChar then
+			tool = tryAutoEquip(now)
 			if not tool then
 				return
 			end
 		end
 
 		busy = true
-		for _ = 1, BURST_PER_TICK do
-			if currentRun ~= runId or not getgenv().autodrink or tool.Parent ~= char then
-				break
-			end
-			local ok, err = pcall(request, tool)
-			if ok then
-				consecutiveErrors = 0
-				errorUntil = 0
-				if hasOnSip then
-					pcall(Callbacks.onSip, tool)
-				end
-			else
-				consecutiveErrors += 1
-				local backoff = math.min(BASE_BACKOFF * (2 ^ (consecutiveErrors - 1)), MAX_BACKOFF)
-				errorUntil = os.clock() + backoff
-				if consecutiveErrors <= 3 or consecutiveErrors % 15 == 0 then
-					warn("[FastDrink]", err)
-				end
-				if hasOnError then
-					pcall(Callbacks.onError, err, consecutiveErrors)
-				end
-				break
-			end
-		end
+		lastSip = now
+		local ok, err = pcall(request, tool)
 		busy = false
+
+		if not ok then
+			warn("[FastDrink]", err)
+			errorUntil = os.clock() + ERROR_BACKOFF
+		end
 	end)
-end
-
-if type(getgenv) == "function" then
-	getgenv().FastDrinkCleanup = function()
-		getgenv().autodrink = false
-		runId += 1
-		charToken += 1
-		stopEngine(false)
-	end
-end
-
-AutoFarm:Toggle("Fast Drink", function(state)
-	setAutoDrink(state)
 end)
-
 
 AutoFarm:Toggle("Auto Equip Pickaxe", function(state)
 	getgenv().equippickaxe = state
